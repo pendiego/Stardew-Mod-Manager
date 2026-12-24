@@ -231,9 +231,6 @@ msgstr "Está tudo atualizado."
 msgid "Everything looks good!"
 msgstr "Tudo certo por aqui!"
 
-msgid "Find it for me"
-msgstr "Procurar pra mim"
-
 msgid "Find mods"
 msgstr "Procurar mods"
 
@@ -275,9 +272,6 @@ msgstr "Não instalei este arquivo porque ele não é seguro."
 
 msgid "I don't know where to get it"
 msgstr "Não sei onde encontrar"
-
-msgid "I need the game folder to install mods. It is the one with \"Stardew Valley.dll\" in it."
-msgstr "Preciso da pasta do jogo para instalar os mods. É a que tem o arquivo \"Stardew Valley.dll\"."
 
 msgid "Install 1 mod"
 msgstr "Instalar 1 mod"
@@ -378,6 +372,57 @@ msgstr "Parar de esperar"
 msgid "Stopped working in {}"
 msgstr "Parou de funcionar na {}"
 
+msgid "Welcome to Stardew Mod Hub"
+msgstr "Bem-vindo ao Stardew Mod Hub"
+
+msgid "Install mods in Stardew Valley without touching folders."
+msgstr "Instale mods no Stardew Valley sem mexer em pastas."
+
+msgid "Get started"
+msgstr "Começar"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Step {} of {}"
+msgstr "Passo {} de {}"
+
+msgid "Where is your game?"
+msgstr "Onde está o seu jogo?"
+
+msgid "Pick the copy of Stardew Valley you play."
+msgstr "Escolha a cópia do Stardew Valley que você joga."
+
+msgid "Search again"
+msgstr "Procurar de novo"
+
+msgid "I couldn't find Stardew Valley on this PC. Choose its folder."
+msgstr "Não achei o Stardew Valley neste PC. Escolha a pasta dele."
+
+msgid "Install SMAPI to use mods"
+msgstr "Instale o SMAPI para usar mods"
+
+msgid "It's what makes mods run. It doesn't change the game's files."
+msgstr "É ele que faz os mods rodarem. Não altera os arquivos do jogo."
+
+msgid "SMAPI {} is installed."
+msgstr "SMAPI {} instalado."
+
+msgid "All set!"
+msgstr "Tudo pronto!"
+
+msgid "In Explore, Install downloads and installs the mod in one click."
+msgstr "Em Explorar, Instalar baixa e instala o mod com um clique."
+
+msgid "On Nexus opens the mod's page. You download it there and I install it."
+msgstr "No Nexus abre a página do mod. Você baixa lá e eu instalo."
+
+msgid "Use the Play button to open the game with your mods."
+msgstr "Use o botão Jogar para abrir o jogo com os mods."
+
 msgid "Searching…"
 msgstr "Procurando…"
 
@@ -437,9 +482,6 @@ msgstr "Atualizar tudo"
 
 msgid "Waiting for {}"
 msgstr "Esperando {}"
-
-msgid "Where is Stardew Valley?"
-msgstr "Onde está o Stardew Valley?"
 
 msgid "You can close this window and keep using the app."
 msgstr "Pode fechar esta janela e continuar usando o app."

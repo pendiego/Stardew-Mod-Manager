@@ -514,7 +514,8 @@ export component Overlays inherits Rectangle {
 
     VerticalLayout {
         x: parent.width - self.width - 56px;
-        y: parent.height - self.height - 56px;
+        // The onboarding has its buttons down there.
+        y: parent.height - self.height - (Hub.setup ? 120px : 56px);
         width: 520px;
         height: self.preferred-height;
         spacing: 8px;

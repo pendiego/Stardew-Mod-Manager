@@ -365,31 +365,3 @@ export component Settings inherits Rectangle {
         if SettingsState.section == 3: AboutSection { }
     }
 }
-
-/// Shown instead of everything else until there is a game folder.
-export component FirstRun inherits Rectangle {
-    VerticalLayout {
-        width: Math.min(parent.width, 640px);
-        alignment: center;
-        spacing: 24px;
-        Body {
-            text: @tr("Where is Stardew Valley?");
-            font-family: Theme.title-font;
-            font-weight: 700;
-            font-size: Theme.size-page;
-            horizontal-alignment: center;
-        }
-        Body {
-            text: @tr("I need the game folder to install mods. It is the one with \"Stardew Valley.dll\" in it.");
-            font-size: Theme.size-title;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-        }
-        HorizontalLayout {
-            alignment: center;
-            spacing: 12px;
-            GameButton { text: @tr("Choose folder…"); clicked => { Hub.choose-game(); } }
-            GameButton { text: @tr("Find it for me"); primary: false; clicked => { Hub.detect-game(); } }
-        }
-    }
-}

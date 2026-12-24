@@ -30,8 +30,8 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::{
     AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
-    InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind,
-    UpdateRow, UpdatesState, WaitingState, art,
+    InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SetupState, SteamStatus, Toast,
+    ToastKind, UpdateRow, UpdatesState, WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
@@ -116,6 +116,7 @@ struct Models {
     folders: Vec<PathBuf>,
     updates: Rc<VecModel<UpdateRow>>,
     plan: Rc<VecModel<PlanRow>>,
+    copies: Rc<VecModel<slint::SharedString>>,
 }
 
 /// The open dialog.
@@ -399,8 +400,12 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
     // A folder that was chosen before but is gone is asked for again, never silently replaced.
     if let Some(dir) = state.settings.game_dir.clone().filter(|dir| game::is_game_dir(dir)) {
         state.set_game(dir);
-    } else {
-        state.search_games(false);
+    }
+    if state.in_setup() {
+        state.search_games();
+    }
+    if state.settings.onboarded && state.game.is_none() {
+        ui.global::<SetupState>().set_step(1);
     }
     state.load_meta();
     state.query();
@@ -445,7 +450,7 @@ fn connect(ui: &AppWindow, state: &State) {
             s.setup_steam(if confirmed { IfSteamRunning::Close } else { IfSteamRunning::Ask });
         })
     });
-    hub.on_detect_game(|| act(|s| s.search_games(true)));
+    hub.on_detect_game(|| act(State::search_games));
     hub.on_choose_game(|| pick(|| rfd::FileDialog::new().pick_folder(), State::change_game));
     hub.on_close_dialog(|| {
         act(|s| {
@@ -460,6 +465,22 @@ fn connect(ui: &AppWindow, state: &State) {
     hub.on_dismiss(|id| act(|s| s.dismiss(id)));
     hub.on_check_app_update(|| act(|s| s.check_app(true)));
     hub.on_restart(|| act(State::restart));
+
+    let setup = ui.global::<SetupState>();
+    setup.set_copies(ModelRc::from(state.models.copies.clone()));
+    setup.on_choose(|i| {
+        act(|s| {
+            if let Some(dir) = s.copies.get(i as usize).filter(|dir| s.game.as_ref() != Some(*dir)).cloned() {
+                s.change_game(dir);
+            }
+        })
+    });
+    setup.on_finish(|| {
+        act(|s| {
+            s.settings.onboarded = true;
+            s.save();
+        })
+    });
 
     let explore = ui.global::<ExploreState>();
     explore.set_rows(ModelRc::from(state.models.explore.clone()));
@@ -692,13 +713,19 @@ impl State {
         }
     }
 
-    /// Lists every copy of the game. `switch` goes to the first one found when the search ends.
-    fn search_games(&mut self, switch: bool) {
+    /// Whether the onboarding shows instead of the pages.
+    fn in_setup(&self) -> bool {
+        !self.settings.onboarded || self.game.is_none()
+    }
+
+    /// Lists every copy of the game. Outside the onboarding, which shows the list, it ends by
+    /// going to the first one found.
+    fn search_games(&mut self) {
         if std::mem::replace(&mut self.searching, true) {
             return;
         }
         self.copies.retain(|dir| self.game.as_ref() == Some(dir) || game::is_game_dir(dir));
-        let from = self.game.clone();
+        let (switch, from) = (!self.in_setup(), self.game.clone());
         thread::spawn(move || {
             let mut found = game::known();
             let known = found.clone();
@@ -1530,9 +1557,10 @@ impl State {
 
     fn refresh_hub(&self, ui: &AppWindow) {
         let hub = ui.global::<Hub>();
-        hub.set_needs_game(self.game.is_none());
+        hub.set_setup(self.in_setup());
         hub.set_searching(self.searching);
         hub.set_smapi_installed(self.smapi.is_some());
+        sync(&self.models.copies, self.copies.iter().map(|dir| dir.to_string_lossy().as_ref().into()).collect());
         hub.set_steam(match (self.steam, &self.smapi) {
             (None, _) => SteamStatus::None,
             (Some(_), None) => SteamStatus::NoSmapi,

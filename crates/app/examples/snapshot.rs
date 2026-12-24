@@ -109,6 +109,8 @@ fn model<T: Clone + 'static>(rows: impl IntoIterator<Item = T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from_iter(rows))
 }
 
+const GAME: &str = "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley";
+
 fn fill(ui: &AppWindow, args: &Args) {
     let hub = ui.global::<Hub>();
     let toast = |id, kind, code: &str, detail: &str, undo| Toast { id, kind, code: code.into(), detail: detail.into(), count: 1, undo };
@@ -144,9 +146,19 @@ fn fill(ui: &AppWindow, args: &Args) {
             hub.set_toasts(model([toast(0, ToastKind::AppUpdate, "", "0.2.0", false)]));
             (Page::Explore, Dialog::None)
         }
-        "firstrun" => {
-            hub.set_needs_game(true);
-            hub.set_toasts(model([toast(0, ToastKind::Error, "not_a_game_dir", "C:\\Games\\Something else", false)]));
+        "setup-welcome" | "setup-game" | "setup-search" | "setup-smapi" | "setup-ready" => {
+            hub.set_setup(true);
+            hub.set_searching(args.page == "setup-search");
+            let setup = ui.global::<SetupState>();
+            setup.set_step(match args.page.as_str() {
+                "setup-welcome" => 0,
+                "setup-smapi" => 2,
+                "setup-ready" => 3,
+                _ => 1,
+            });
+            if args.page != "setup-search" {
+                setup.set_copies(model([GAME.into(), "C:\\Games\\Stardew Valley".into()]));
+            }
             (Page::Explore, Dialog::None)
         }
         // Nothing installed, no SMAPI, Nexus down.
@@ -216,11 +228,11 @@ fn fill(ui: &AppWindow, args: &Args) {
     hub.set_update_count(3);
 
     let settings = ui.global::<SettingsState>();
-    settings.set_game_dir("D:\\SteamLibrary\\steamapps\\common\\Stardew Valley".into());
+    settings.set_game_dir(if args.page == "setup-search" { "" } else { GAME }.into());
     settings.set_downloads_dir("C:\\Users\\farmer\\Downloads".into());
-    settings.set_smapi_version("4.5.1".into());
+    settings.set_smapi_version(if args.page == "setup-smapi" { "" } else { "4.5.1" }.into());
     settings.set_smapi_latest("4.5.2".into());
-    settings.set_launch_options("\"D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\StardewModdingAPI.exe\" %command%".into());
+    settings.set_launch_options(format!("\"{GAME}\\StardewModdingAPI.exe\" %command%").into());
     settings.set_index_hours(75);
     settings.set_index_mods(4720);
     settings.set_cache_size(18_300);

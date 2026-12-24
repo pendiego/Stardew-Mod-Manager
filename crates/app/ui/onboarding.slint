@@ -1,0 +1,323 @@
+import { Theme, Motion, Art } from "theme.slint";
+import { Hub, Dialog, SteamStatus } from "hub.slint";
+import { Title, Body, Bubble, Icon, GameButton, Segmented, SideItem, ScrollBar } from "widgets.slint";
+import { SettingsState } from "settings.slint";
+import { Tr } from "text.slint";
+
+export global SetupState {
+    /// 0: welcome, 1: game, 2: SMAPI, 3: ready.
+    in-out property <int> step;
+    /// Folders with the game.
+    in property <[string]> copies;
+
+    callback choose(index: int);
+    callback finish();
+}
+
+/// The content of one step. Comes in from the side.
+component Step inherits VerticalLayout {
+    in property <bool> backwards;
+
+    /// How much of the way in is left.
+    property <float> left: 1;
+    animate left { duration: Motion.step; easing: Motion.ease; }
+    init => { self.left = 0; }
+
+    x: Theme.snap((root.backwards ? -32px : 32px) * root.left);
+    opacity: 1 - root.left;
+    alignment: start;
+    spacing: 16px;
+
+    @children
+}
+
+component Heading inherits VerticalLayout {
+    in property <string> title;
+    in property <string> text;
+
+    spacing: 4px;
+    Title {
+        height: 40px;
+        text: root.title;
+        font-size: Theme.size-page;
+        horizontal-alignment: center;
+    }
+    if root.text != "": Body {
+        height: 32px;
+        text: root.text;
+        font-size: Theme.size-title;
+        horizontal-alignment: center;
+    }
+}
+
+component WelcomeStep inherits Step {
+    HorizontalLayout {
+        alignment: center;
+        Image {
+            width: 128px;
+            height: 128px;
+            source: @image-url("icon.png");
+            image-rendering: pixelated;
+            accessible-role: none;
+        }
+    }
+    Heading {
+        title: @tr("Welcome to Stardew Mod Hub");
+        text: @tr("Install mods in Stardew Valley without touching folders.");
+    }
+    HorizontalLayout {
+        alignment: center;
+        Segmented {
+            options: ["Português", "English"];
+            // Translated to "pt" in Portuguese.
+            current: @tr("en") == "pt" ? 0 : 1;
+            selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
+        }
+    }
+}
+
+component GameStep inherits Step {
+    property <bool> chosen: SettingsState.game-dir != "";
+    /// The copy that has or gets the focus.
+    property <int> hot: -1;
+
+    init => {
+        // The button that goes on is off.
+        if !root.chosen {
+            if SetupState.copies.length > 0 {
+                root.hot = 0;
+            } else {
+                folder.focus();
+            }
+        }
+    }
+
+    Heading {
+        title: @tr("Where is your game?");
+        text: @tr("Pick the copy of Stardew Valley you play.");
+    }
+    Rectangle {
+        height: 160px;
+        Bubble {
+            x: 0px;
+            width: parent.width - (bar.visible ? 44px : 0px);
+            if SetupState.copies.length == 0: Body {
+                x: 16px;
+                width: parent.width - 32px;
+                text: Hub.searching ? @tr("Searching…") : @tr("I couldn't find Stardew Valley on this PC. Choose its folder.");
+                color: Theme.soft;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            list := Flickable {
+                x: 16px;
+                y: 16px;
+                width: parent.width - 32px;
+                height: 128px;
+                content-height: SetupState.copies.length * 32px;
+                accessible-role: radio-group;
+                for copy[i] in SetupState.copies: SideItem {
+                    property <bool> hot: i == root.hot;
+                    y: i * 32px;
+                    text: copy;
+                    chosen: copy == SettingsState.game-dir;
+                    // One Tab stop; Up and Down move the choice and the focus with it.
+                    tab-stop: root.chosen ? self.chosen : i == 0;
+                    init => {
+                        if self.hot {
+                            self.focus();
+                        }
+                    }
+                    changed hot => {
+                        if self.hot {
+                            self.focus();
+                        }
+                    }
+                    clicked => { SetupState.choose(i); }
+                    focus-gained => {
+                        root.hot = i;
+                        list.content-y = Math.clamp(list.content-y, -i * 32px, list.height - (i + 1) * 32px);
+                    }
+                    key(event) => {
+                        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                            if event.text == Key.UpArrow ? i > 0 : i < SetupState.copies.length - 1 {
+                                Hub.focus-visible = true;
+                                root.hot = event.text == Key.UpArrow ? i - 1 : i + 1;
+                                // The first choice can open the app, so it takes Enter or a click.
+                                if root.chosen {
+                                    SetupState.choose(root.hot);
+                                }
+                            }
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+        bar := ScrollBar {
+            x: parent.width - self.width;
+            height: parent.height;
+            content: list.content-height;
+            page: list.height;
+            offset <=> list.content-y;
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        folder := GameButton {
+            text: @tr("Choose folder…");
+            primary: false;
+            clicked => { Hub.choose-game(); }
+        }
+        GameButton {
+            text: Hub.searching && SetupState.copies.length > 0 ? @tr("Searching…") : @tr("Search again");
+            primary: false;
+            enabled: !Hub.searching;
+            clicked => { Hub.detect-game(); }
+        }
+    }
+}
+
+component SmapiStep inherits Step {
+    Heading {
+        title: @tr("Install SMAPI to use mods");
+        text: @tr("It's what makes mods run. It doesn't change the game's files.");
+    }
+    if SettingsState.smapi-version != "": Body {
+        height: 48px;
+        text: @tr("SMAPI {} is installed.", SettingsState.smapi-version);
+        color: Theme.ok;
+        horizontal-alignment: center;
+    }
+    if SettingsState.smapi-version == "": HorizontalLayout {
+        alignment: center;
+        GameButton {
+            width: 200px;
+            text: Tr.play(false, Hub.smapi-progress);
+            filled: Hub.smapi-progress;
+            enabled: Hub.smapi-progress == -2;
+            clicked => { Hub.install-smapi(); }
+        }
+    }
+    if Hub.steam == SteamStatus.pending: Body {
+        text: Tr.steam(Hub.steam);
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if Hub.steam == SteamStatus.pending: HorizontalLayout {
+        alignment: center;
+        GameButton {
+            text: Tr.setup-steam(Hub.steam-busy);
+            enabled: !Hub.steam-busy;
+            clicked => { Hub.setup-steam(); }
+        }
+    }
+}
+
+component Tip inherits HorizontalLayout {
+    in property <image> icon;
+    in property <int> icon-k: 2;
+    in property <string> text;
+
+    height: 48px;
+    spacing: 16px;
+    if Art.loaded: Icon {
+        width: 48px;
+        source: root.icon;
+        k: root.icon-k;
+    }
+    Body {
+        horizontal-stretch: 1;
+        text: root.text;
+    }
+}
+
+component ReadyStep inherits Step {
+    Heading {
+        title: @tr("All set!");
+    }
+    Bubble {
+        height: 176px;
+        VerticalLayout {
+            padding: 16px;
+            Tip { icon: Art.search; text: @tr("In Explore, Install downloads and installs the mod in one click."); }
+            Tip { icon: Art.mail; icon-k: 3; text: @tr("On Nexus opens the mod's page. You download it there and I install it."); }
+            Tip { icon: Art.play; icon-k: 3; text: @tr("Use the Play button to open the game with your mods."); }
+        }
+    }
+}
+
+/// Shown instead of everything else until it is finished and there is a game folder.
+export component Onboarding inherits Rectangle {
+    property <bool> backwards;
+    property <bool> smapi: SettingsState.smapi-version != "";
+
+    function go(step: int) {
+        root.backwards = step < SetupState.step;
+        SetupState.step = step;
+        forward.focus();
+    }
+
+    init => { forward.focus(); }
+    changed smapi => {
+        // The button that installed it, and maybe had the focus, is gone.
+        if root.smapi && SetupState.step == 2 && Hub.dialog == Dialog.none {
+            forward.focus();
+        }
+    }
+
+    Rectangle {
+        x: Math.round((parent.width - self.width) / 2phx) * 1phx;
+        width: 760px;
+
+        Rectangle {
+            y: Theme.snap(Math.max(0px, (parent.height - 72px - 320px) / 2));
+            height: 320px;
+
+            if SetupState.step == 0: WelcomeStep { backwards: root.backwards; }
+            if SetupState.step == 1: GameStep { backwards: root.backwards; }
+            if SetupState.step == 2: SmapiStep { backwards: root.backwards; }
+            if SetupState.step == 3: ReadyStep { backwards: root.backwards; }
+        }
+
+        if SetupState.step > 0: GameButton {
+            x: 0px;
+            y: parent.height - self.height;
+            width: self.preferred-width;
+            text: @tr("Back");
+            primary: false;
+            clicked => { root.go(SetupState.step - 1); }
+        }
+        HorizontalLayout {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - 32px;
+            width: 72px;
+            height: 12px;
+            spacing: 8px;
+            accessible-role: text;
+            accessible-label: @tr("Step {} of {}", SetupState.step + 1, 4);
+            for i in 4: Rectangle {
+                background: i == SetupState.step ? Theme.button : i < SetupState.step ? Theme.soft : Theme.slot;
+            }
+        }
+        forward := GameButton {
+            property <bool> skips: SetupState.step == 2 && !root.smapi && Hub.smapi-progress == -2;
+            x: parent.width - self.width;
+            y: parent.height - self.height;
+            width: self.preferred-width;
+            text: SetupState.step == 0 ? @tr("Get started") : SetupState.step == 3 ? @tr("Find mods")
+                : self.skips ? @tr("Not now") : @tr("Continue");
+            primary: !self.skips;
+            enabled: SetupState.step != 1 || SettingsState.game-dir != "";
+            clicked => {
+                if SetupState.step == 3 {
+                    SetupState.finish();
+                } else {
+                    root.go(SetupState.step + 1);
+                }
+            }
+        }
+    }
+}

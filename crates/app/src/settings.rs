@@ -13,6 +13,8 @@ pub struct Settings {
     /// `pt` or `en`; `None` follows the system.
     pub lang: Option<String>,
     pub show_adult: bool,
+    /// The onboarding was finished.
+    pub onboarded: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -62,11 +64,15 @@ mod tests {
     fn survives_a_round_trip_and_missing_or_damaged_files() {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(Settings::load(dir.path()), Settings::default());
-        let settings = Settings { game_dir: Some("D:/x".into()), show_adult: true, ..Settings::default() };
+        let settings =
+            Settings { game_dir: Some("D:/x".into()), show_adult: true, onboarded: true, ..Settings::default() };
         settings.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path()), settings);
-        fs::write(dir.path().join("settings.json"), r#"{"gameDir":"D:/y"}"#).unwrap();
-        assert_eq!(Settings::load(dir.path()).game_dir, Some("D:/y".into()));
+        // From before there was an onboarding.
+        fs::write(dir.path().join("settings.json"), r#"{"gameDir":"D:/y","showAdult":true}"#).unwrap();
+        let old = Settings { game_dir: Some("D:/y".into()), show_adult: true, ..Settings::default() };
+        assert_eq!(Settings::load(dir.path()), old);
+        assert!(!old.onboarded);
         fs::write(dir.path().join("settings.json"), "{").unwrap();
         assert_eq!(Settings::load(dir.path()), Settings::default());
     }
