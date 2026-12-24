@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
 use crate::{
@@ -10,6 +11,9 @@ use crate::{
     index::{Package, REPO},
     net, version,
 };
+
+/// Held while the exe has no file under its own name.
+static SWAP: Mutex<()> = Mutex::new(());
 
 /// The published package, only when it is newer than `current`.
 pub fn check(current: &str) -> Result<Option<Package>> {
@@ -45,6 +49,7 @@ pub fn install(package: &Package, exe: &Path, progress: &dyn Fn(u64, u64)) -> Re
 
 /// Windows lets a running exe be renamed but not overwritten, so the old one stays as `.old`.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
+    let _swapping = SWAP.lock();
     let old = suffixed(exe, ".old");
     let _ = fs::remove_file(&old);
     fs::rename(exe, &old)?;
@@ -52,6 +57,17 @@ fn swap(new: &Path, exe: &Path) -> Result<()> {
         let _ = fs::rename(&old, exe);
         e.into()
     })
+}
+
+/// Waits for a running swap and lets no other start. For the end of the process, which would
+/// otherwise cut a swap in half and leave no exe.
+pub fn block_swaps() {
+    std::mem::forget(SWAP.lock());
+}
+
+/// Puts the version from before the update back.
+pub fn undo(exe: &Path) -> Result<()> {
+    Ok(fs::rename(suffixed(exe, ".old"), exe)?)
 }
 
 /// Removes what updates leave behind. Failures are ignored: the old process may still be exiting.
@@ -97,7 +113,6 @@ mod tests {
         Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
     }
 
-    /// Serves version 0.2.0, whose exe is `new`, with `sha256` in its manifest.
     fn serve(sha256: &str) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -126,11 +141,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let exe = app(dir.path());
         fs::write(suffixed(&exe, ".new"), "new").unwrap();
-        // Left by the previous update.
         fs::write(suffixed(&exe, ".old"), "older").unwrap();
         swap(&suffixed(&exe, ".new"), &exe).unwrap();
         assert_eq!(read(&exe), "new");
         assert_eq!(read(&dir.path().join("stardew-mod-hub.exe.old")), "old");
+        undo(&exe).unwrap();
+        assert_eq!(read(&exe), "old");
     }
 
     #[test]

@@ -73,10 +73,9 @@ component Modal inherits Rectangle {
 
     key(event) => { reject }
 
-    /// How much of the way in is left.
-    property <float> left: 1;
-    animate left { duration: Motion.enter; easing: Motion.ease; }
-    init => { self.left = 0; }
+    property <float> remaining: 1;
+    animate remaining { duration: Motion.enter; easing: Motion.ease; }
+    init => { self.remaining = 0; }
 
     background: Theme.ink.with-alpha(0.6);
     // Keeps clicks and the wheel from the page behind; a click outside closes.
@@ -86,7 +85,7 @@ component Modal inherits Rectangle {
     }
     Panel {
         x: Math.round((parent.width - self.width) / 2phx) * 1phx;
-        y: Math.round((parent.height - self.height) / 2phx) * 1phx + Theme.snap(-24px * root.left);
+        y: Math.round((parent.height - self.height) / 2phx) * 1phx + Theme.snap(-24px * root.remaining);
         width: root.box-width;
         height: root.box-height;
         TouchArea { }
@@ -452,12 +451,11 @@ component SteamDialog inherits Modal {
 component ToastView inherits Bubble {
     in property <Toast> toast;
 
-    /// How much of the way in is left.
-    property <float> left: 1;
-    animate left { duration: Motion.enter; easing: Motion.ease; }
-    init => { self.left = 0; }
+    property <float> remaining: 1;
+    animate remaining { duration: Motion.enter; easing: Motion.ease; }
+    init => { self.remaining = 0; }
 
-    x: Theme.snap(56px * self.left);
+    x: Theme.snap(56px * self.remaining);
     width: 520px;
     height: Theme.grid(content.preferred-height);
     accessible-role: text;

@@ -1,7 +1,6 @@
 use std::{fs, path::Path};
 
-/// Whether a digit follows any `key` in the line.
-fn literal(line: &str, key: &str) -> bool {
+fn has_number_after(line: &str, key: &str) -> bool {
     line.split(key).skip(1).any(|value| value.trim_start().starts_with(|c: char| c.is_ascii_digit()))
 }
 
@@ -31,8 +30,8 @@ fn the_interface_follows_the_design_system() {
             for (fails, rule) in [
                 (!on_grid(line), "sizes are multiples of 4px"),
                 (token && raw_color(line), "colors come from Theme"),
-                (token && literal(line, "font-size:"), "font sizes come from Theme"),
-                (token && literal(line, "duration:"), "durations come from Motion"),
+                (token && has_number_after(line, "font-size:"), "font sizes come from Theme"),
+                (token && has_number_after(line, "duration:"), "durations come from Motion"),
             ] {
                 if fails {
                     broken += &format!("\nui/{name}:{}: {rule}: {}", i + 1, line.trim());

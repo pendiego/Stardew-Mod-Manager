@@ -45,6 +45,7 @@ All in `widgets.slint`, except the dialog base.
 | `Field` | One line of text |
 | `Tab` | A top level page |
 | `SideItem` | A choice in a page's left column. The page moves the choice with the arrow keys |
+| `Link` | Opens a web page |
 | `Notice` | A warning with an action, in a column |
 | `Banner` | The same across a whole page |
 | `EmptyState` | An empty list: why it is empty and what to do |
@@ -72,7 +73,7 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 | `Motion.ease` | `cubic-bezier(0.23, 1, 0.32, 1)` |
 
 - Moving positions go through `Theme.snap`, so things move 4px at a time, like in the game.
-- To animate an entrance, animate a `left` property from 1 to 0 in `init` and offset by `Theme.snap(distance * left)`. `Modal` and `ToastView` do this.
+- To animate an entrance, animate a `remaining` property from 1 to 0 in `init` and offset by `Theme.snap(distance * remaining)`. `Modal` and `ToastView` do this.
 - A pressed button drops its content 4px, without `animate`.
 - A download fills the button from the left (`filled`).
 - Do not animate tabs, pages, hover or lists, which people use all the time and by keyboard.

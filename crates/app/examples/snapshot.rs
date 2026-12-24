@@ -1,6 +1,6 @@
 //! Renders one page to a PNG with sample data, the way the app draws it.
 //!
-//! `cargo run --release --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]`
+//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]`
 //!
 //! `--at` is the milliseconds since the page opened; without it every animation is over.
 
@@ -278,8 +278,7 @@ fn fill(ui: &AppWindow, args: &Args) {
     ui.global::<WaitingState>().set_name("Farm Type Manager (FTM), under a name so long that it needs a second line".into());
 }
 
-/// The language and, unless `--no-art`, the game's art; every window has its own globals.
-fn dress(art: &Art, args: &Args) {
+fn set_language_and_art(art: &Art, args: &Args) {
     slint::select_bundled_translation(&args.lang).unwrap();
     if args.art {
         let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --no-art");
@@ -301,11 +300,11 @@ fn main() {
 
     if args.page == "gallery" {
         let ui = Gallery::new().unwrap();
-        dress(&ui.global::<Art>(), &args);
+        set_language_and_art(&ui.global::<Art>(), &args);
         shoot(&ui, &args, &window, &clock);
     } else {
         let ui = AppWindow::new().unwrap();
-        dress(&ui.global::<Art>(), &args);
+        set_language_and_art(&ui.global::<Art>(), &args);
         fill(&ui, &args);
         shoot(&ui, &args, &window, &clock);
     }

@@ -38,8 +38,11 @@ use crate::{
     thumbs::{self, Thumbs},
 };
 
-/// Key of the SMAPI installation in `State::jobs`; the others are download URLs.
-const SMAPI: &str = "smapi";
+/// Key of the SMAPI installation for `game` in `State::jobs`; the others are download URLs.
+fn smapi_job(game: &Path) -> String {
+    format!("smapi {}", game.display())
+}
+
 const QUEUED: i32 = -1;
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -100,10 +103,10 @@ struct State {
     /// Backup keys by toast.
     undo: HashMap<i32, Vec<String>>,
     sizes: (u64, u64),
-    /// Where the app was opened from.
     exe: Option<PathBuf>,
     app_update: SelfUpdate,
     restart: bool,
+    pending_ops: usize,
 
     models: Models,
 }
@@ -145,7 +148,6 @@ enum SelfUpdate {
         version: String,
         percent: i32,
     },
-    /// In place; it runs from the next start.
     Ready(String),
     Failed,
 }
@@ -393,12 +395,13 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         exe,
         app_update: SelfUpdate::default(),
         restart: false,
+        pending_ops: 0,
         models: Models::default(),
     };
     connect(ui, &state);
 
-    // A folder that was chosen before but is gone is asked for again, never silently replaced.
-    if let Some(dir) = state.settings.game_dir.clone().filter(|dir| game::is_game_dir(dir)) {
+    // A saved folder that is gone or too old is asked for again, never silently replaced.
+    if let Some(dir) = state.settings.game_dir.clone().filter(|dir| game::check_dir(dir).is_ok()) {
         state.set_game(dir);
     }
     if state.in_setup() {
@@ -654,9 +657,7 @@ fn connect(ui: &AppWindow, state: &State) {
                 |game| mods::clear_backups(&game.join("Mods")),
                 |s, result| {
                     // Undo needs the backups.
-                    for id in std::mem::take(&mut s.undo).into_keys() {
-                        s.dismiss(id);
-                    }
+                    s.drop_undo(0);
                     s.check(result);
                     s.measure();
                 },
@@ -690,12 +691,18 @@ impl State {
         done: impl FnOnce(&mut State, T) + Send + 'static,
     ) {
         let Some(game) = self.game.clone() else { return };
+        self.pending_ops += 1;
         let _ = self.ops.send(Box::new(move || {
             let out = work(&game);
             let disk = Disk::read(game);
             post(move |s| {
+                s.pending_ops -= 1;
+                let (switched, first) = (s.game.as_ref() != Some(&disk.game), s.next_toast);
                 s.set_disk(disk);
                 done(s, out);
+                if switched {
+                    s.drop_undo(first);
+                }
             });
         }));
     }
@@ -713,13 +720,12 @@ impl State {
         }
     }
 
-    /// Whether the onboarding shows instead of the pages.
     fn in_setup(&self) -> bool {
         !self.settings.onboarded || self.game.is_none()
     }
 
     /// Lists every copy of the game. Outside the onboarding, which shows the list, it ends by
-    /// going to the first one found.
+    /// going to the first usable one.
     fn search_games(&mut self) {
         if std::mem::replace(&mut self.searching, true) {
             return;
@@ -770,6 +776,14 @@ impl State {
 
     fn set_game(&mut self, dir: PathBuf) {
         let dir = add_copy(&mut self.copies, dir);
+        if self.game.as_ref() != Some(&dir) {
+            // What was asked for the previous game must not be installed in this one.
+            self.assist_queue.clear();
+            self.drop_undo(0);
+            for page in self.waiting.keys().copied().collect::<Vec<_>>() {
+                self.stop_waiting(page);
+            }
+        }
         self.game_version = game::game_version(&dir).unwrap_or_default();
         self.game = Some(dir.clone());
         // Until the new folder is read.
@@ -777,7 +791,9 @@ impl State {
         self.installed.clear();
         self.steam = None;
         self.updates.clear();
-        let from = dir.clone();
+        // An answer for the previous game is dropped.
+        self.checking = false;
+        let (from, opened) = (dir.clone(), dir.clone());
         background(
             move || art::load(&dir),
             move |s, pieces| {
@@ -787,7 +803,14 @@ impl State {
                 }
             },
         );
-        self.op(|game| install::cleanup_tmp(&game.join("Mods")), |s, ()| s.check_updates());
+        self.op(
+            |game| install::cleanup_tmp(&game.join("Mods")),
+            move |s, ()| {
+                if s.game == Some(opened) {
+                    s.check_updates();
+                }
+            },
+        );
         self.measure();
     }
 
@@ -818,18 +841,27 @@ impl State {
         }
     }
 
+    /// Of the installation for the current game: percent, or `QUEUED`.
+    fn smapi_progress(&self) -> Option<i32> {
+        self.jobs.get(&smapi_job(self.game.as_ref()?)).copied()
+    }
+
     fn install_smapi(&mut self) {
-        if self.jobs.contains_key(SMAPI) {
+        let Some(from) = self.game.clone() else { return };
+        let job = smapi_job(&from);
+        if self.jobs.contains_key(&job) {
             return;
         }
-        self.jobs.insert(SMAPI.into(), QUEUED);
+        self.jobs.insert(job.clone(), QUEUED);
         let release = self.catalog.index.smapi.clone();
+        let key = job.clone();
         self.op(
-            move |game| smapi::install(game, &release, &ops::percent(|p| report(SMAPI, p))),
-            |s, result| {
-                s.jobs.remove(SMAPI);
+            move |game| smapi::install(game, &release, &ops::percent(|p| report(&key, p))),
+            move |s, result| {
+                s.jobs.remove(&job);
                 match result {
-                    Ok(()) => s.setup_steam(IfSteamRunning::Leave),
+                    Ok(()) if s.game.as_ref() == Some(&from) => s.setup_steam(IfSteamRunning::Leave),
+                    Ok(()) => {}
                     Err(e) => s.fail(e),
                 }
             },
@@ -905,24 +937,10 @@ impl State {
         );
     }
 
-    /// Opens the app again, after the queued work.
+    /// Opens the app again once all work is done, also what was asked for meanwhile.
     fn restart(&mut self) {
-        if self.steam_busy {
-            return;
-        }
-        let _ = self.ops.send(Box::new(|| {
-            post(State::quit_to_restart);
-            // The next instance takes over the game folder, so nothing else may start in this one.
-            loop {
-                thread::park();
-            }
-        }));
-    }
-
-    fn quit_to_restart(&mut self) {
-        // Installing SMAPI, which may have ended just now, sets Steam up.
-        if self.steam_busy {
-            return Timer::single_shot(Duration::from_millis(100), || with(State::quit_to_restart));
+        if self.steam_busy || self.pending_ops > 0 {
+            return Timer::single_shot(Duration::from_millis(100), || with(State::restart));
         }
         self.restart = true;
         let _ = slint::quit_event_loop();
@@ -969,6 +987,14 @@ impl State {
         self.undo.remove(&id);
         if let Some(row) = self.toasts.iter().position(|t| t.id == id) {
             self.toasts.remove(row);
+        }
+    }
+
+    /// Dismisses the toasts from number `first` on that offer Undo. Copies of the game share their
+    /// backup keys, so after a switch Undo would replace the other copy's mod.
+    fn drop_undo(&mut self, first: i32) {
+        for id in self.undo.keys().copied().filter(|id| *id >= first).collect::<Vec<_>>() {
+            self.dismiss(id);
         }
     }
 
@@ -1133,8 +1159,12 @@ impl State {
     /// First match wins.
     fn state_of(&self, entry: &Entry, haves: &Haves) -> (InstallState, i32) {
         let is_smapi = entry.nexus == Some(SMAPI_PAGE);
-        let job = if is_smapi { Some(SMAPI) } else { entry.url.as_deref() };
-        if let Some(&percent) = job.and_then(|key| self.jobs.get(key)) {
+        let job = if is_smapi {
+            self.smapi_progress()
+        } else {
+            entry.url.as_ref().and_then(|url| self.jobs.get(url).copied())
+        };
+        if let Some(percent) = job {
             return if percent == QUEUED { (InstallState::Queued, 0) } else { (InstallState::Downloading, percent) };
         }
         if is_smapi {
@@ -1458,15 +1488,19 @@ impl State {
         if self.game.is_none() || std::mem::replace(&mut self.checking, true) {
             return;
         }
+        let from = self.game.clone();
         let (installed, index) = (self.installed.clone(), self.catalog.index.clone());
         let smapi = self.smapi.clone().unwrap_or_else(|| index.smapi.version.clone());
-        let game = self.game_version.clone();
+        let version = self.game_version.clone();
         background(
-            move || match smapi::updates(&installed, &index, &smapi, &game) {
+            move || match smapi::updates(&installed, &index, &smapi, &version) {
                 Ok(updates) => (updates, None),
                 Err(e) => (smapi::index_updates(&installed, &index), Some(e)),
             },
-            |s, (updates, error)| {
+            move |s, (updates, error)| {
+                if s.game != from {
+                    return;
+                }
                 s.checking = false;
                 s.updates = updates;
                 if let Some(e) = error {
@@ -1568,7 +1602,7 @@ impl State {
             (Some(true), Some(_)) => SteamStatus::Done,
         });
         hub.set_steam_busy(self.steam_busy);
-        hub.set_smapi_progress(self.jobs.get(SMAPI).copied().unwrap_or(-2));
+        hub.set_smapi_progress(self.smapi_progress().unwrap_or(-2));
         let (update, version, percent) = match &self.app_update {
             SelfUpdate::Idle => (AppUpdate::Idle, "", 0),
             SelfUpdate::Checking => (AppUpdate::Checking, "", 0),
@@ -1637,14 +1671,14 @@ impl State {
     }
 
     fn refresh_updates(&self, ui: &AppWindow) {
-        let job = |key: &str| match self.jobs.get(key) {
-            Some(&QUEUED) => (InstallState::Queued, 0),
-            Some(&percent) => (InstallState::Downloading, percent),
+        let job = |progress: Option<i32>| match progress {
+            Some(QUEUED) => (InstallState::Queued, 0),
+            Some(percent) => (InstallState::Downloading, percent),
             None => (InstallState::Update, 0),
         };
         let mut rows = Vec::new();
         if self.smapi_outdated() {
-            let (state, progress) = job(SMAPI);
+            let (state, progress) = job(self.smapi_progress());
             rows.push(UpdateRow {
                 name: "SMAPI".into(),
                 old: self.smapi.as_deref().unwrap_or_default().into(),
@@ -1656,7 +1690,7 @@ impl State {
         }
         rows.extend(self.pending_updates().into_iter().map(|u| {
             let (source, (state, progress)) = match &u.source {
-                Source::Github(release) => ("GitHub", job(&release.url)),
+                Source::Github(release) => ("GitHub", job(self.jobs.get(&release.url).copied())),
                 Source::Nexus(page) => ("Nexus", (self.assist_state(*page).unwrap_or(InstallState::Update), 0)),
                 Source::Url(url) => (url.as_str(), (InstallState::Update, 0)),
             };

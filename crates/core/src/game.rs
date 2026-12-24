@@ -41,8 +41,7 @@ pub(crate) fn steam_dirs() -> Option<(PathBuf, PathBuf)> {
     Some((steam.path().to_owned(), library.resolve_app_dir(&app)))
 }
 
-/// Adds `dir` when it holds the game and no other spelling of it is in `found`.
-fn add(found: &mut Vec<PathBuf>, dir: PathBuf) {
+fn add_unique(found: &mut Vec<PathBuf>, dir: PathBuf) {
     if is_game_dir(&dir) && !found.iter().any(|other| same_dir(other, &dir)) {
         found.push(dir);
     }
@@ -59,7 +58,7 @@ pub fn known() -> Vec<PathBuf> {
     let steam = steam_dirs().map(|(_, game)| game);
     let mut found = Vec::new();
     for dir in steam.into_iter().chain(uninstall_entries()).chain(gog).chain(xbox) {
-        add(&mut found, dir);
+        add_unique(&mut found, dir);
     }
     found
 }
@@ -149,7 +148,7 @@ fn search(roots: Vec<PathBuf>, depth: u32, deadline: Instant) -> Vec<PathBuf> {
             break;
         }
         if is_game_dir(&dir) {
-            add(&mut found, dir);
+            add_unique(&mut found, dir);
             continue;
         }
         if level == depth {

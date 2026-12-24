@@ -1,7 +1,7 @@
 import { Theme, Motion, Art } from "theme.slint";
 import { Hub, Dialog, SteamStatus } from "hub.slint";
-import { Title, Body, Bubble, Icon, GameButton, Segmented, SideItem, ScrollBar } from "widgets.slint";
-import { SettingsState } from "settings.slint";
+import { Title, Body, Bubble, Icon, GameButton, SideItem, ScrollBar } from "widgets.slint";
+import { SettingsState, LanguagePicker } from "settings.slint";
 import { Tr } from "text.slint";
 
 export global SetupState {
@@ -14,17 +14,15 @@ export global SetupState {
     callback finish();
 }
 
-/// The content of one step. Comes in from the side.
 component Step inherits VerticalLayout {
     in property <bool> backwards;
 
-    /// How much of the way in is left.
-    property <float> left: 1;
-    animate left { duration: Motion.step; easing: Motion.ease; }
-    init => { self.left = 0; }
+    property <float> remaining: 1;
+    animate remaining { duration: Motion.step; easing: Motion.ease; }
+    init => { self.remaining = 0; }
 
-    x: Theme.snap((root.backwards ? -32px : 32px) * root.left);
-    opacity: 1 - root.left;
+    x: Theme.snap((root.backwards ? -32px : 32px) * root.remaining);
+    opacity: 1 - root.remaining;
     alignment: start;
     spacing: 16px;
 
@@ -67,25 +65,19 @@ component WelcomeStep inherits Step {
     }
     HorizontalLayout {
         alignment: center;
-        Segmented {
-            options: ["Português", "English"];
-            // Translated to "pt" in Portuguese.
-            current: @tr("en") == "pt" ? 0 : 1;
-            selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
-        }
+        LanguagePicker { }
     }
 }
 
 component GameStep inherits Step {
     property <bool> chosen: SettingsState.game-dir != "";
-    /// The copy that has or gets the focus.
-    property <int> hot: -1;
+    property <int> focused-copy: -1;
 
     init => {
         // The button that goes on is off.
         if !root.chosen {
             if SetupState.copies.length > 0 {
-                root.hot = 0;
+                root.focused-copy = 0;
             } else {
                 folder.focus();
             }
@@ -117,11 +109,10 @@ component GameStep inherits Step {
                 content-height: SetupState.copies.length * 32px;
                 accessible-role: radio-group;
                 for copy[i] in SetupState.copies: SideItem {
-                    property <bool> hot: i == root.hot;
+                    property <bool> hot: i == root.focused-copy;
                     y: i * 32px;
                     text: copy;
                     chosen: copy == SettingsState.game-dir;
-                    // One Tab stop; Up and Down move the choice and the focus with it.
                     tab-stop: root.chosen ? self.chosen : i == 0;
                     init => {
                         if self.hot {
@@ -135,17 +126,17 @@ component GameStep inherits Step {
                     }
                     clicked => { SetupState.choose(i); }
                     focus-gained => {
-                        root.hot = i;
+                        root.focused-copy = i;
                         list.content-y = Math.clamp(list.content-y, -i * 32px, list.height - (i + 1) * 32px);
                     }
                     key(event) => {
                         if event.text == Key.UpArrow || event.text == Key.DownArrow {
                             if event.text == Key.UpArrow ? i > 0 : i < SetupState.copies.length - 1 {
                                 Hub.focus-visible = true;
-                                root.hot = event.text == Key.UpArrow ? i - 1 : i + 1;
+                                root.focused-copy = event.text == Key.UpArrow ? i - 1 : i + 1;
                                 // The first choice can open the app, so it takes Enter or a click.
                                 if root.chosen {
-                                    SetupState.choose(root.hot);
+                                    SetupState.choose(root.focused-copy);
                                 }
                             }
                             return accept;

@@ -1,6 +1,6 @@
 import { Theme, Motion, Art } from "theme.slint";
 import { InstallState } from "text.slint";
-import { Title, Body, Panel, RowFrame, Bubble, GameButton, ActionButton, CloseButton, Switch, Segmented, Select, Field, Tab, SideItem, Notice, Banner } from "widgets.slint";
+import { Title, Body, Panel, RowFrame, Bubble, GameButton, ActionButton, CloseButton, Link, Switch, Segmented, Select, Field, Tab, SideItem, Notice, Banner } from "widgets.slint";
 
 component Swatch inherits HorizontalLayout {
     in property <color> shade;
@@ -111,7 +111,6 @@ export component Gallery inherits Window {
                         GameButton { text: "Disabled"; enabled: false; }
                         GameButton { text: "Filled 42"; filled: 42; }
                     }
-                    // One ActionButton for each InstallState.
                     Rectangle {
                         height: 272px;
                         for state[i] in [
@@ -129,6 +128,7 @@ export component Gallery inherits Window {
                         alignment: start;
                         spacing: 8px;
                         CloseButton { }
+                        Link { width: 200px; text: "Link"; }
                     }
                 }
 

@@ -68,11 +68,10 @@ mod tests {
             Settings { game_dir: Some("D:/x".into()), show_adult: true, onboarded: true, ..Settings::default() };
         settings.save(dir.path()).unwrap();
         assert_eq!(Settings::load(dir.path()), settings);
-        // From before there was an onboarding.
         fs::write(dir.path().join("settings.json"), r#"{"gameDir":"D:/y","showAdult":true}"#).unwrap();
-        let old = Settings { game_dir: Some("D:/y".into()), show_adult: true, ..Settings::default() };
-        assert_eq!(Settings::load(dir.path()), old);
-        assert!(!old.onboarded);
+        let before_onboarding = Settings { game_dir: Some("D:/y".into()), show_adult: true, ..Settings::default() };
+        assert_eq!(Settings::load(dir.path()), before_onboarding);
+        assert!(!before_onboarding.onboarded);
         fs::write(dir.path().join("settings.json"), "{").unwrap();
         assert_eq!(Settings::load(dir.path()), Settings::default());
     }

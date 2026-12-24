@@ -158,16 +158,18 @@ component GameSection inherits Section {
     if Hub.steam != SteamStatus.none: SteamCard { }
 }
 
+export component LanguagePicker inherits Segmented {
+    options: ["Português", "English"];
+    // Translated to "pt" in Portuguese.
+    current: @tr("en") == "pt" ? 0 : 1;
+    selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
+}
+
 component PreferencesSection inherits Section {
     name: @tr("Preferences");
     Card {
         name: @tr("Language");
-        Segmented {
-            options: ["Português", "English"];
-            // Translated to "pt" in Portuguese.
-            current: @tr("en") == "pt" ? 0 : 1;
-            selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
-        }
+        LanguagePicker { }
     }
     Card {
         name: @tr("Adult mods");

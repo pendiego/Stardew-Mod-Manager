@@ -9,12 +9,12 @@ mod thumbs;
 
 use std::{fs::File, process::Command};
 
+use hub_core::update;
 use slint::ComponentHandle;
 
 pub(crate) static INDEX: &[u8] = include_bytes!("../../../index/index.json");
 
 pub fn run() -> Result<(), slint::PlatformError> {
-    // Read first: an update renames the running exe, and Windows then answers with the new name.
     let exe = std::env::current_exe().ok();
     let dirs = settings::Dirs::find();
     let _ = std::fs::create_dir_all(&dirs.config);
@@ -28,10 +28,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let ui = AppWindow::new()?;
     state::start(&ui, dirs, exe.clone());
     ui.run()?;
+    update::block_swaps();
     if let (true, Some(exe)) = (state::restarting(), exe) {
         // Held any longer, it would send the new instance away.
         drop(lock);
-        let _ = Command::new(exe).spawn();
+        // The new version may not start, for example because an antivirus took it.
+        if Command::new(&exe).spawn().is_err() && update::undo(&exe).is_ok() {
+            let _ = Command::new(exe).spawn();
+        }
     }
     Ok(())
 }
