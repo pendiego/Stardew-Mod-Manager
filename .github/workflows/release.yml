@@ -12,6 +12,8 @@ jobs:
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # Opens on PCs without the Visual C++ runtime.
+      RUSTFLAGS: -C target-feature=+crt-static
     defaults:
       run:
         shell: bash
