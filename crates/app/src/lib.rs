@@ -3,6 +3,7 @@ slint::include_modules!();
 pub mod art;
 mod catalog;
 mod ops;
+mod presence;
 mod settings;
 mod sound;
 mod state;

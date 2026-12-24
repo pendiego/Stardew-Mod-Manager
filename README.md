@@ -4,6 +4,8 @@ A mod manager for Stardew Valley on Windows, written in Rust with Slint. It inst
 
 Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
 
+While the app is open, your Discord profile shows what you are doing in it and how many mods are on. Settings > Preferences turns that off.
+
 ## Build
 
 ```

@@ -11,6 +11,7 @@ export global SettingsState {
     in property <string> downloads-dir;
     in property <bool> show-adult;
     in property <bool> muted;
+    in property <bool> hide-presence;
     /// Empty when SMAPI is not installed.
     in property <string> smapi-version;
     in property <string> smapi-latest;
@@ -27,6 +28,7 @@ export global SettingsState {
     callback set-language(code: string);
     callback set-adult(show: bool);
     callback set-muted(muted: bool);
+    callback set-hide-presence(hide: bool);
     callback refresh-index();
     callback clear-cache();
     callback clear-backups();
@@ -190,6 +192,15 @@ component PreferencesSection inherits Section {
             options: [@tr("Off"), @tr("On")];
             current: SettingsState.muted ? 0 : 1;
             selected(i) => { SettingsState.set-muted(i == 0); }
+        }
+    }
+    Card {
+        name: "Discord";
+        value: @tr("Shows on your profile what you're doing here.");
+        Segmented {
+            options: [@tr("Hide"), @tr("Show")];
+            current: SettingsState.hide-presence ? 0 : 1;
+            selected(i) => { SettingsState.set-hide-presence(i == 0); }
         }
     }
     Card {

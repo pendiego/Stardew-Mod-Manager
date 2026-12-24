@@ -690,3 +690,27 @@ msgstr "Desligados"
 
 msgid "On"
 msgstr "Ligados"
+
+msgid "Getting started"
+msgstr "Configurando o app"
+
+msgid "Looking for mods"
+msgstr "Procurando mods"
+
+msgid "Organizing mods"
+msgstr "Organizando mods"
+
+msgid "Checking for mod updates"
+msgstr "Vendo atualizações de mods"
+
+msgid "Changing settings"
+msgstr "Mexendo nos ajustes"
+
+msgid "1 mod on"
+msgstr "1 mod ligado"
+
+msgid "{} mods on"
+msgstr "{} mods ligados"
+
+msgid "Shows on your profile what you're doing here."
+msgstr "Mostra no seu perfil o que você está fazendo aqui."

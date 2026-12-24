@@ -31,9 +31,10 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use crate::{
     AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
     InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SetupState, Sound, SteamStatus,
-    Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
+    Toast, ToastKind, Tr, UpdateRow, UpdatesState, WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
+    presence::{self, Activity},
     settings::{Dirs, Settings},
     sound,
     thumbs::{self, Thumbs},
@@ -106,6 +107,8 @@ struct State {
     undo: HashMap<i32, Vec<String>>,
     sizes: (u64, u64),
     clearing_backups: bool,
+    presence: mpsc::Sender<Option<Activity>>,
+    activity: Option<Activity>,
     exe: Option<PathBuf>,
     app_update: SelfUpdate,
     restart: bool,
@@ -397,6 +400,8 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         undo: HashMap::new(),
         sizes: (0, 0),
         clearing_backups: false,
+        presence: presence::start(),
+        activity: None,
         exe,
         app_update: SelfUpdate::default(),
         restart: false,
@@ -645,6 +650,12 @@ fn connect(ui: &AppWindow, state: &State) {
         act(|s| {
             s.settings.muted = muted;
             s.sound(Sound::Click);
+            s.save();
+        })
+    });
+    settings.on_set_hide_presence(|hide| {
+        act(|s| {
+            s.settings.hide_presence = hide;
             s.save();
         })
     });
@@ -1630,6 +1641,19 @@ impl State {
         self.refresh_updates(&ui);
         self.refresh_settings(&ui);
         self.refresh_dialog(&ui, &haves);
+        self.refresh_presence(&ui);
+    }
+
+    fn refresh_presence(&mut self, ui: &AppWindow) {
+        let (hub, tr) = (ui.global::<Hub>(), ui.global::<Tr>());
+        let activity = (!self.settings.hide_presence).then(|| Activity {
+            doing: tr.invoke_doing(hub.get_page(), hub.get_setup()).into(),
+            mods: tr.invoke_active_mods(ui.global::<InstalledState>().get_active()).into(),
+        });
+        if activity != self.activity {
+            self.activity.clone_from(&activity);
+            let _ = self.presence.send(activity);
+        }
     }
 
     fn refresh_hub(&self, ui: &AppWindow) {
@@ -1762,6 +1786,7 @@ impl State {
         page.set_downloads_dir(text(&self.settings.downloads()));
         page.set_show_adult(self.settings.show_adult);
         page.set_muted(self.settings.muted);
+        page.set_hide_presence(self.settings.hide_presence);
         page.set_smapi_version(self.smapi.as_deref().unwrap_or_default().into());
         page.set_smapi_latest(index.smapi.version.as_str().into());
         let exe = self.game.as_ref().map(|g| g.join(game::SMAPI_EXE)).unwrap_or_default();

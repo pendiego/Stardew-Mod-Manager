@@ -14,6 +14,8 @@ pub struct Settings {
     pub lang: Option<String>,
     pub show_adult: bool,
     pub muted: bool,
+    /// Nothing on the user's Discord profile.
+    pub hide_presence: bool,
     /// The onboarding was finished.
     pub onboarded: bool,
 }
