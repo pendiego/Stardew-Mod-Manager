@@ -253,6 +253,18 @@ fn fill(ui: &AppWindow, args: &Args) {
     ui.global::<WaitingState>().set_name("Farm Type Manager (FTM), under a name so long that it needs a second line".into());
 }
 
+/// The language and, unless `--no-art`, the game's art; every window has its own globals.
+fn dress(art: &Art, args: &Args) {
+    slint::select_bundled_translation(&args.lang).unwrap();
+    if args.art {
+        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --no-art");
+        let start = Instant::now();
+        let pieces = art::load(&dir).unwrap();
+        println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
+        art::apply(art, pieces);
+    }
+}
+
 fn main() {
     let Some(args) = args() else {
         eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]");
@@ -262,17 +274,19 @@ fn main() {
     let clock = Rc::new(Cell::new(Duration::ZERO));
     slint::platform::set_platform(Box::new(Headless(window.clone(), clock.clone()))).unwrap();
 
-    let ui = AppWindow::new().unwrap();
-    slint::select_bundled_translation(&args.lang).unwrap();
-    if args.art {
-        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --no-art");
-        let start = Instant::now();
-        let pieces = art::load(&dir).unwrap();
-        println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
-        art::apply(&ui.global::<Art>(), pieces);
+    if args.page == "gallery" {
+        let ui = Gallery::new().unwrap();
+        dress(&ui.global::<Art>(), &args);
+        shoot(&ui, &args, &window, &clock);
+    } else {
+        let ui = AppWindow::new().unwrap();
+        dress(&ui.global::<Art>(), &args);
+        fill(&ui, &args);
+        shoot(&ui, &args, &window, &clock);
     }
-    fill(&ui, &args);
+}
 
+fn shoot(ui: &impl ComponentHandle, args: &Args, window: &MinimalSoftwareWindow, clock: &Cell<Duration>) {
     ui.window().dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: args.scale });
     ui.window().set_size(LogicalSize::new(args.size.0, args.size.1));
     ui.show().unwrap();

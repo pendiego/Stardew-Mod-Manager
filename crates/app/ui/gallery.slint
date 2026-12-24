@@ -1,0 +1,204 @@
+import { Theme, Motion, Art } from "theme.slint";
+import { InstallState } from "text.slint";
+import { Title, Body, Panel, RowFrame, Bubble, GameButton, ActionButton, CloseButton, Switch, Segmented, Select, Field, Tab, SideItem, Notice, Banner } from "widgets.slint";
+
+component Swatch inherits HorizontalLayout {
+    in property <color> shade;
+    in property <string> name;
+
+    height: 40px;
+    spacing: 8px;
+    Rectangle {
+        width: 40px;
+        background: root.shade;
+        border-width: 4px;
+        border-color: Theme.ink;
+    }
+    Body {
+        text: root.name;
+    }
+}
+
+component Group inherits VerticalLayout {
+    in property <string> name;
+
+    alignment: start;
+    spacing: 8px;
+    Title {
+        height: 32px;
+        text: root.name;
+    }
+    @children
+}
+
+/// Every token and component on one developer page. Only `examples/snapshot.rs` creates it.
+export component Gallery inherits Window {
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Theme.slot;
+    default-font-family: Theme.body-font;
+    default-font-size: Theme.size-body;
+
+    Panel {
+        VerticalLayout {
+            padding: 32px;
+            spacing: 16px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 32px;
+
+                Group {
+                    name: "Colors and type";
+                    width: 368px;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 8px;
+                            Swatch { name: "ink"; shade: Theme.ink; }
+                            Swatch { name: "soft"; shade: Theme.soft; }
+                            Swatch { name: "parchment"; shade: Theme.parchment; }
+                            Swatch { name: "slot"; shade: Theme.slot; }
+                        }
+                        VerticalLayout {
+                            spacing: 8px;
+                            Swatch { name: "light"; shade: Theme.light; }
+                            Swatch { name: "button"; shade: Theme.button; }
+                            Swatch { name: "danger"; shade: Theme.danger; }
+                            Swatch { name: "ok"; shade: Theme.ok; }
+                        }
+                    }
+                    Title {
+                        height: 48px;
+                        font-size: Theme.size-page;
+                        text: "Title, size-page \{Theme.size-page / 1px}";
+                    }
+                    Title {
+                        height: 32px;
+                        text: "Title, size-title \{Theme.size-title / 1px}";
+                    }
+                    Body {
+                        height: 32px;
+                        font-size: Theme.size-title;
+                        text: "Body, size-title \{Theme.size-title / 1px}";
+                    }
+                    Body {
+                        height: 24px;
+                        text: "Body, size-body \{Theme.size-body / 1px}";
+                    }
+                    Body {
+                        height: 24px;
+                        color: Theme.soft;
+                        text: "Motion: quick \{Motion.quick / 1ms}, enter \{Motion.enter / 1ms}, step \{Motion.step / 1ms} ms";
+                    }
+                }
+
+                Group {
+                    name: "Buttons";
+                    width: 392px;
+
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        GameButton { text: "Primary"; }
+                        GameButton { text: "Secondary"; primary: false; }
+                        GameButton { text: "With icon"; icon: Art.play; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        GameButton { text: "Disabled"; enabled: false; }
+                        GameButton { text: "Filled 42"; filled: 42; }
+                    }
+                    // One ActionButton for each InstallState.
+                    Rectangle {
+                        height: 272px;
+                        for state[i] in [
+                            InstallState.install, InstallState.update, InstallState.enable,
+                            InstallState.downloading, InstallState.queued, InstallState.waiting,
+                            InstallState.installed, InstallState.incompatible, InstallState.nexus,
+                        ]: ActionButton {
+                            x: Math.mod(i, 2) * 172px;
+                            y: Math.floor(i / 2) * 56px;
+                            state: state;
+                            progress: 42;
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        CloseButton { }
+                    }
+                }
+
+                Group {
+                    name: "Navigation and inputs";
+                    width: 392px;
+
+                    HorizontalLayout {
+                        height: 64px;
+                        alignment: start;
+                        spacing: 4px;
+                        Tab { text: "Selected tab"; selected: true; icon: Art.backpack; }
+                        Tab { text: "Tab"; icon: Art.mail; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Segmented { options: ["Segmented", "Other"]; }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Select { width: 200px; name: "Select"; options: ["Select", "Other"]; }
+                    }
+                    Field { placeholder: "Field placeholder"; icon: Art.search; }
+                    Field { text: "Field with text"; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Switch { label: "Switch on"; on: true; }
+                        Body { text: "Switch on"; }
+                        Switch { label: "Switch off"; }
+                        Body { text: "Switch off"; }
+                    }
+                    SideItem { text: "SideItem, chosen"; chosen: true; }
+                    SideItem { text: "SideItem"; }
+                }
+            }
+
+            Group {
+                name: "Surfaces";
+
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 16px;
+                    Panel {
+                        width: 112px;
+                        height: 112px;
+                        Body { text: "Panel"; }
+                    }
+                    Bubble {
+                        width: 112px;
+                        height: 112px;
+                        Body { text: "Bubble"; }
+                    }
+                    RowFrame {
+                        width: 112px;
+                        height: 112px;
+                        Body { text: "RowFrame"; }
+                    }
+                    Notice {
+                        width: 240px;
+                        text: "Notice, for a side column.";
+                        action: "Action";
+                    }
+                    Banner {
+                        width: 560px;
+                        text: "Banner, a notice across the whole page.";
+                        action: "Action";
+                    }
+                }
+            }
+        }
+    }
+}

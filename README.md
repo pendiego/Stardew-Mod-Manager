@@ -10,6 +10,8 @@ Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
 cargo run --release -p stardew-mod-hub
 ```
 
+The interface has its rules in [DESIGN.md](DESIGN.md).
+
 To publish a release, change `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, commit, then push a `v<version>` tag.
 
 ## Mod index
