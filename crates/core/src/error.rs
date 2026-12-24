@@ -4,7 +4,8 @@ use std::{fmt, io};
 ///
 /// Codes: `game_not_found`, `not_a_game_dir`, `smapi_missing`, `game_running`, `network`, `http`,
 /// `bad_archive`, `unsafe_archive`, `unsupported_archive`, `no_manifest`, `xnb_mod`, `checksum`,
-/// `folder_exists`, `nexus_unavailable`, `downloads_dir_missing`, `io`.
+/// `folder_exists`, `nexus_unavailable`, `downloads_dir_missing`, `steam_running`,
+/// `steam_game`, `steam_config`, `io`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub code: &'static str,

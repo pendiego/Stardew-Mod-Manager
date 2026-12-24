@@ -9,6 +9,7 @@ pub mod mods;
 pub mod net;
 pub mod nexus;
 pub mod smapi;
+pub mod steam;
 pub mod version;
 pub mod watch;
 pub mod xnb;

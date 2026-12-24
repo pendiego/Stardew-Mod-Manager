@@ -119,6 +119,9 @@ fn fill(ui: &AppWindow, args: &Args) {
         "detail" | "detail-both" => (Page::Explore, Dialog::Detail),
         "plan" => (Page::Explore, Dialog::Plan),
         "waiting" => (Page::Explore, Dialog::Waiting),
+        "steam" => (Page::Explore, Dialog::Steam),
+        // The user said "not now".
+        "steam-pending" => (Page::Installed, Dialog::None),
         "firstrun" => {
             hub.set_needs_game(true);
             hub.set_toasts(model([toast(0, ToastKind::Error, "not_a_game_dir", "C:\\Games\\Something else", false)]));
@@ -142,6 +145,8 @@ fn fill(ui: &AppWindow, args: &Args) {
     };
     hub.set_page(page);
     hub.set_dialog(dialog);
+    let pending = args.page.starts_with("steam") || args.page == "settings";
+    hub.set_steam(if pending { SteamStatus::Pending } else { SteamStatus::Done });
     ui.global::<ExploreState>().set_rows(rows(args.scale));
 
     let installed = |name: &str, content_pack, enabled, problem: &str, missing: &str| InstalledRow {

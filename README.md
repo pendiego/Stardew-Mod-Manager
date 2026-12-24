@@ -1,6 +1,6 @@
 # Stardew Mod Hub
 
-A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest.
+A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest. It can also make Steam's Play button open the game with mods.
 
 Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
 

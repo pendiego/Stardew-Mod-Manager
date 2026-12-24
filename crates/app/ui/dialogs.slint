@@ -403,6 +403,43 @@ component WaitingDialog inherits Modal {
     }
 }
 
+component SteamDialog inherits Modal {
+    box-width: 760px;
+    box-height: 280px;
+
+    VerticalLayout {
+        spacing: 16px;
+        Title {
+            height: 40px;
+            text: @tr("Close Steam?");
+        }
+        Body {
+            vertical-stretch: 1;
+            font-size: 24px;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            text: @tr("I'll close Steam, change Stardew Valley's launch options and open it again. Downloads pause and resume afterwards.");
+        }
+        HorizontalLayout {
+            height: 48px;
+            spacing: 8px;
+            GameButton {
+                modal: true;
+                text: @tr("Not now");
+                primary: false;
+                init => { self.focus(); }
+                clicked => { Hub.close-dialog(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            GameButton {
+                modal: true;
+                text: @tr("Close and set up");
+                clicked => { Hub.setup-steam(); }
+            }
+        }
+    }
+}
+
 component ToastView inherits Bubble {
     in property <Toast> toast;
 
@@ -452,6 +489,7 @@ export component Overlays inherits Rectangle {
     if Hub.dialog == Dialog.detail: DetailDialog { }
     if Hub.dialog == Dialog.plan: PlanDialog { }
     if Hub.dialog == Dialog.waiting: WaitingDialog { }
+    if Hub.dialog == Dialog.steam: SteamDialog { }
 
     VerticalLayout {
         x: parent.width - self.width - 56px;

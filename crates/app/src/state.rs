@@ -22,14 +22,14 @@ use hub_core::{
     mods::{self, InstalledMod},
     nexus::{self, NexusMod, Query, Sort},
     smapi::{self, Source, Update},
-    version,
+    steam, version,
     watch::{self, Watcher},
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::{
     AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow, InstalledState, ModRow,
-    Page, PlanKind, PlanRow, PlanState, SettingsState, Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
+    Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
@@ -50,6 +50,9 @@ struct State {
     game_version: String,
     smapi: Option<String>,
     installed: Vec<InstalledMod>,
+    /// Whether Steam opens SMAPI; `None` when the game is not from Steam.
+    steam: Option<bool>,
+    steam_busy: bool,
 
     catalog: Catalog,
     meta: HashMap<u32, NexusMod>,
@@ -119,6 +122,16 @@ enum Open {
         plan: InstallPlan,
     },
     Waiting(u32),
+    /// Asks to close Steam.
+    Steam,
+}
+
+/// What to do about an open Steam.
+#[derive(Clone, Copy, PartialEq)]
+enum IfOpen {
+    Ask,
+    Close,
+    Leave,
 }
 
 struct Detail {
@@ -141,12 +154,23 @@ struct Disk {
     game: PathBuf,
     installed: Result<Vec<InstalledMod>>,
     smapi: Option<String>,
+    steam: Option<bool>,
 }
 
 impl Disk {
     fn read(game: PathBuf) -> Self {
-        Self { installed: mods::scan(&game.join("Mods")), smapi: smapi::installed_version(&game), game }
+        Self {
+            installed: mods::scan(&game.join("Mods")),
+            smapi: smapi::installed_version(&game),
+            steam: steam_ready(&game),
+            game,
+        }
     }
+}
+
+fn steam_ready(game: &Path) -> Option<bool> {
+    let dir = steam::dir_for(game)?;
+    Some(steam::configured(&steam::configs(&dir), &game.join(game::SMAPI_EXE)))
 }
 
 /// How an entry looks on disk.
@@ -302,6 +326,8 @@ pub fn start(ui: &AppWindow, dirs: Dirs) {
         game_version: String::new(),
         smapi: None,
         installed: Vec::new(),
+        steam: None,
+        steam_busy: false,
         catalog: Catalog::new(index),
         meta: HashMap::new(),
         meta_failed: false,
@@ -364,6 +390,15 @@ fn connect(ui: &AppWindow, state: &State) {
     hub.on_page_changed(|| act(State::page_changed));
     hub.on_play(|| act(State::play));
     hub.on_install_smapi(|| act(State::install_smapi));
+    hub.on_setup_steam(|| {
+        act(|s| {
+            let confirmed = matches!(s.open, Open::Steam);
+            if confirmed {
+                s.open = Open::None;
+            }
+            s.setup_steam(if confirmed { IfOpen::Close } else { IfOpen::Ask });
+        })
+    });
     hub.on_detect_game(|| {
         act(|s| match game::find() {
             Some(dir) => s.change_game(dir),
@@ -613,6 +648,7 @@ impl State {
             return;
         }
         self.smapi = disk.smapi;
+        self.steam = disk.steam;
         match disk.installed {
             Ok(installed) => self.installed = installed,
             Err(e) => self.fail(e),
@@ -632,6 +668,7 @@ impl State {
         self.game_version = game::game_version(&dir).unwrap_or_default();
         self.game = Some(dir.clone());
         self.installed.clear();
+        self.steam = None;
         self.updates.clear();
         let from = dir.clone();
         background(
@@ -649,11 +686,13 @@ impl State {
 
     fn page_changed(&mut self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        match (ui.global::<Hub>().get_page(), self.game.clone()) {
-            // The user may have changed the folder by hand.
-            (Page::Installed, Some(game)) => background(move || Disk::read(game), Self::set_disk),
-            (Page::Settings, _) => self.measure(),
-            _ => {}
+        let page = ui.global::<Hub>().get_page();
+        if page == Page::Settings {
+            self.measure();
+        }
+        // The user may have changed the folder or Steam by hand.
+        if let (Page::Installed | Page::Settings, Some(game)) = (page, self.game.clone()) {
+            background(move || Disk::read(game), Self::set_disk);
         }
     }
 
@@ -683,7 +722,49 @@ impl State {
             move |game| smapi::install(game, &release, &ops::percent(|p| report(SMAPI, p))),
             |s, result| {
                 s.jobs.remove(SMAPI);
-                s.check(result);
+                match result {
+                    Ok(()) => s.setup_steam(IfOpen::Leave),
+                    Err(e) => s.fail(e),
+                }
+            },
+        );
+    }
+
+    /// Makes Steam's Play button open SMAPI. Not an operation on the game folder, and Steam can
+    /// take long to close, so it does not hold up the queue.
+    fn setup_steam(&mut self, if_open: IfOpen) {
+        let Some(game) = self.game.clone() else { return };
+        if self.smapi.is_none() || self.steam != Some(false) || std::mem::replace(&mut self.steam_busy, true) {
+            return;
+        }
+        let from = game.clone();
+        background(
+            move || {
+                let dir = steam::dir_for(&game)?;
+                let client = steam::System(dir.clone());
+                if if_open != IfOpen::Close && steam::Client::running(&client) {
+                    return None;
+                }
+                let exe = game.join(game::SMAPI_EXE);
+                let result = steam::setup(&steam::configs(&dir), &exe, &client, Duration::from_secs(60));
+                Some((result, steam_ready(&game)))
+            },
+            move |s, done| {
+                s.steam_busy = false;
+                let Some((result, ready)) = done else {
+                    if if_open == IfOpen::Ask && matches!(s.open, Open::None) {
+                        s.open = Open::Steam;
+                    }
+                    return;
+                };
+                if s.game == Some(from) {
+                    s.steam = ready;
+                }
+                match result {
+                    Ok(true) => s.toast(ToastKind::Steam, "", String::new(), 1, Vec::new()),
+                    Ok(false) => {}
+                    Err(e) => s.fail(e),
+                }
             },
         );
     }
@@ -829,7 +910,8 @@ impl State {
         self.generation += 1;
         self.loading = false;
         let offline = self.offline();
-        self.list_failed = false;
+        // The warning stays until Nexus answers.
+        self.list_failed = offline && self.on_nexus();
         if !self.on_nexus() || offline {
             self.list_index();
         } else {
@@ -860,6 +942,7 @@ impl State {
                 s.loading = false;
                 match result {
                     Ok((pages, total)) => {
+                        s.list_failed = false;
                         // A page without rows is the end, whatever the total says.
                         s.total = if pages.is_empty() { 0 } else { total as usize };
                         s.entries.truncate(offset);
@@ -1321,6 +1404,13 @@ impl State {
         let hub = ui.global::<Hub>();
         hub.set_needs_game(self.game.is_none());
         hub.set_smapi_installed(self.smapi.is_some());
+        hub.set_steam(match (self.steam, &self.smapi) {
+            (None, _) => SteamStatus::None,
+            (Some(_), None) => SteamStatus::NoSmapi,
+            (Some(false), Some(_)) => SteamStatus::Pending,
+            (Some(true), Some(_)) => SteamStatus::Done,
+        });
+        hub.set_steam_busy(self.steam_busy);
         hub.set_smapi_progress(self.jobs.get(SMAPI).copied().unwrap_or(-2));
     }
 
@@ -1458,6 +1548,7 @@ impl State {
                 ui.global::<WaitingState>().set_name(name.into());
                 Dialog::Waiting
             }
+            Open::Steam => Dialog::Steam,
         };
         ui.global::<Hub>().set_dialog(dialog);
     }

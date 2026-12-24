@@ -2,7 +2,7 @@ import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
 import { Title, Body, Bubble, Control, GameButton, ActionButton, EmptyState, Select, Field, ScrollBar, Notice, SideItem } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
-import { Hub } from "hub.slint";
+import { Hub, SteamStatus } from "hub.slint";
 
 export struct ModRow {
     id: string,
@@ -181,9 +181,16 @@ export component Explore inherits Rectangle {
             action-enabled: Hub.smapi-progress == -2;
             clicked => { Hub.install-smapi(); }
         }
-        if Hub.smapi-installed && ExploreState.failed: Notice {
+        if Hub.steam == SteamStatus.pending: Notice {
+            text: Tr.steam(Hub.steam);
+            action: Tr.setup-steam(Hub.steam-busy);
+            action-enabled: !Hub.steam-busy;
+            clicked => { Hub.setup-steam(); }
+        }
+        if Hub.smapi-installed && Hub.steam != SteamStatus.pending && ExploreState.failed: Notice {
             text: @tr("Nexus didn't answer. Showing the one-click mods.");
             action: @tr("Try again");
+            action-enabled: !ExploreState.loading;
             clicked => { ExploreState.retry(); }
         }
         Bubble {

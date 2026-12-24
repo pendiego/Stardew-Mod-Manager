@@ -38,7 +38,7 @@ msgstr "{} mil downloads"
 msgid "{} downloads"
 msgstr "{} downloads"
 
-msgid "Gameplay Mechanics"
+msgid "Gameplay"
 msgstr "Jogabilidade"
 
 msgid "Characters"
@@ -47,7 +47,7 @@ msgstr "Personagens"
 msgid "Portraits"
 msgstr "Retratos"
 
-msgid "Visuals and Graphics"
+msgid "Graphics"
 msgstr "Visual e gráficos"
 
 msgid "Items"
@@ -59,7 +59,7 @@ msgstr "Diálogos"
 msgid "Miscellaneous"
 msgstr "Diversos"
 
-msgid "Livestock and Animals"
+msgid "Farm animals"
 msgstr "Animais da fazenda"
 
 msgid "Furniture"
@@ -529,7 +529,7 @@ msgid "Looks"
 msgstr "Aparência"
 
 msgid "World"
-msgstr "Mundo e história"
+msgstr "Mundo"
 
 msgid "Other"
 msgstr "Outros"
@@ -582,3 +582,42 @@ msgstr "Você baixa na página e eu instalo."
 
 msgid "Open Nexus"
 msgstr "Abrir o Nexus"
+
+msgid "Set up Steam"
+msgstr "Ajustar a Steam"
+
+msgid "Setting up…"
+msgstr "Ajustando…"
+
+msgid "Steam isn't set up yet: its Play button opens the game without mods."
+msgstr "A Steam ainda não está ajustada: o botão Jogar dela abre o jogo sem mods."
+
+msgid "Steam's Play button already opens SMAPI."
+msgstr "O botão Jogar da Steam já abre o SMAPI."
+
+msgid "Install SMAPI first."
+msgstr "Instale o SMAPI primeiro."
+
+msgid "Close Steam?"
+msgstr "Fechar a Steam?"
+
+msgid "I'll close Steam, change Stardew Valley's launch options and open it again. Downloads pause and resume afterwards."
+msgstr "Vou fechar a Steam, ajustar as opções do Stardew Valley e abrir de novo. Downloads pausam e continuam depois."
+
+msgid "Not now"
+msgstr "Agora não"
+
+msgid "Close and set up"
+msgstr "Fechar e ajustar"
+
+msgid "Steam is set up: its Play button now opens SMAPI."
+msgstr "Steam ajustada: o botão Jogar dela agora abre o SMAPI."
+
+msgid "I couldn't close Steam. Close it and try again."
+msgstr "Não consegui fechar a Steam. Feche e tente de novo."
+
+msgid "A Steam game is open. Close it before setting up Steam."
+msgstr "Tem um jogo aberto na Steam. Feche antes de ajustar."
+
+msgid "I couldn't change Steam's settings. Copy the line in Settings and paste it into the game's launch options."
+msgstr "Não consegui ajustar a Steam. Copie a linha em Ajustes e cole nas opções de inicialização do jogo."

@@ -1,8 +1,11 @@
 export enum Page { explore, installed, updates, settings }
 
-export enum Dialog { none, detail, plan, waiting }
+export enum Dialog { none, detail, plan, waiting, steam }
 
-export enum ToastKind { error, installed, updated, uninstalled }
+export enum ToastKind { error, installed, updated, uninstalled, steam }
+
+/// What Steam's Play button does; `none` when the game is not from Steam.
+export enum SteamStatus { none, no-smapi, pending, done }
 
 export struct Toast {
     id: int,
@@ -26,6 +29,8 @@ export global Hub {
     /// -2: not installing, -1: queued, else percent.
     in property <int> smapi-progress: -2;
     in property <int> update-count;
+    in property <SteamStatus> steam;
+    in property <bool> steam-busy;
     in property <[Toast]> toasts;
     /// Counts Ctrl+F presses; the page's search field takes the focus.
     in-out property <int> find;
@@ -35,6 +40,8 @@ export global Hub {
     callback page-changed();
     callback play();
     callback install-smapi();
+    /// Asks first when Steam is open, and goes ahead when called from that question.
+    callback setup-steam();
     callback detect-game();
     callback choose-game();
     callback close-dialog();

@@ -82,6 +82,9 @@ fn every_error_code_has_a_text() {
         "folder_exists",
         "nexus_unavailable",
         "downloads_dir_missing",
+        "steam_running",
+        "steam_game",
+        "steam_config",
         "io",
     ] {
         assert!(text.contains(&format!("if code == \"{code}\" {{ return @tr(")), "{code}");

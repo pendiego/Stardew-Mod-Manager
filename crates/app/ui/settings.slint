@@ -1,6 +1,6 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Hub } from "hub.slint";
+import { Hub, SteamStatus } from "hub.slint";
 import { Title, Body, Bubble, RowFrame, GameButton, Segmented, Field, SideItem } from "widgets.slint";
 import { Tr } from "text.slint";
 
@@ -79,6 +79,54 @@ component Section inherits VerticalLayout {
     @children
 }
 
+component SteamCard inherits RowFrame {
+    height: 144px;
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        Title {
+            height: 28px;
+            text: "Steam";
+            font-size: 20px;
+        }
+        Body {
+            height: 32px;
+            vertical-alignment: top;
+            color: Theme.soft;
+            text: Tr.steam(Hub.steam);
+        }
+        HorizontalLayout {
+            height: 48px;
+            spacing: 8px;
+            options := Field {
+                read-only: true;
+                text: SettingsState.launch-options;
+                placeholder: @tr("Launch options");
+            }
+            GameButton {
+                property <bool> done;
+                text: self.done ? @tr("Copied") : @tr("Copy");
+                primary: false;
+                clicked => {
+                    options.copy();
+                    self.done = true;
+                }
+                Timer {
+                    interval: 2s;
+                    running: parent.done;
+                    triggered => { parent.done = false; }
+                }
+            }
+            if Hub.steam == SteamStatus.pending: GameButton {
+                text: Tr.setup-steam(Hub.steam-busy);
+                enabled: !Hub.steam-busy;
+                clicked => { Hub.setup-steam(); }
+            }
+        }
+    }
+}
+
 component GameSection inherits Section {
     name: @tr("Game");
     Card {
@@ -102,42 +150,7 @@ component GameSection inherits Section {
             clicked => { Hub.install-smapi(); }
         }
     }
-    RowFrame {
-        height: 112px;
-        VerticalLayout {
-            padding: 20px;
-            padding-top: 16px;
-            padding-bottom: 16px;
-            spacing: 4px;
-            Title {
-                height: 28px;
-                text: "Steam";
-                font-size: 20px;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                options := Field {
-                    read-only: true;
-                    text: SettingsState.launch-options;
-                    placeholder: @tr("Launch options");
-                }
-                GameButton {
-                    property <bool> done;
-                    text: self.done ? @tr("Copied") : @tr("Copy");
-                    primary: false;
-                    clicked => {
-                        options.copy();
-                        self.done = true;
-                    }
-                    Timer {
-                        interval: 2s;
-                        running: parent.done;
-                        triggered => { parent.done = false; }
-                    }
-                }
-            }
-        }
-    }
+    if Hub.steam != SteamStatus.none: SteamCard { }
 }
 
 component PreferencesSection inherits Section {

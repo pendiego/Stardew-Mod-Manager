@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
-import { Hub, Page } from "hub.slint";
+import { Hub, Page, SteamStatus } from "hub.slint";
 import { Title, Body, RowFrame, Control, GameButton, EmptyState, Field, Icon, ScrollBar, SideColumn } from "widgets.slint";
 import { Tr } from "text.slint";
 
@@ -163,14 +163,22 @@ export component Installed inherits Rectangle {
         x: 0px;
         height: 100%;
         speech: !Hub.smapi-installed ? Tr.error("smapi_missing")
+            : Hub.steam == SteamStatus.pending ? Tr.steam(Hub.steam)
             : InstalledState.total == 0 ? @tr("Your mods will show up here.")
             : (InstalledState.active == 1 ? @tr("1 mod is on.") : @tr("{} mods are on.", InstalledState.active)) + " "
                 + (InstalledState.problems == 0 ? @tr("Everything looks good!")
                     : InstalledState.problems == 1 ? @tr("1 needs your attention.")
                     : @tr("{} need your attention.", InstalledState.problems));
-        action: Hub.smapi-installed ? "" : Tr.play(false, Hub.smapi-progress);
-        action-enabled: Hub.smapi-progress == -2;
-        clicked => { Hub.install-smapi(); }
+        action: !Hub.smapi-installed ? Tr.play(false, Hub.smapi-progress)
+            : Hub.steam == SteamStatus.pending ? Tr.setup-steam(Hub.steam-busy) : "";
+        action-enabled: Hub.smapi-installed ? !Hub.steam-busy : Hub.smapi-progress == -2;
+        clicked => {
+            if Hub.smapi-installed {
+                Hub.setup-steam();
+            } else {
+                Hub.install-smapi();
+            }
+        }
     }
 
     Rectangle {

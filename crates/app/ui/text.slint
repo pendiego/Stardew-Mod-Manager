@@ -1,4 +1,4 @@
-import { ToastKind } from "hub.slint";
+import { ToastKind, SteamStatus } from "hub.slint";
 
 export enum InstallState {
     queued,
@@ -43,6 +43,9 @@ export global Tr {
         if code == "folder_exists" { return @tr("There is already a folder with that name in Mods."); }
         if code == "nexus_unavailable" { return @tr("Nexus isn't answering right now."); }
         if code == "downloads_dir_missing" { return @tr("I couldn't find your Downloads folder. Choose it in Settings."); }
+        if code == "steam_running" { return @tr("I couldn't close Steam. Close it and try again."); }
+        if code == "steam_game" { return @tr("A Steam game is open. Close it before setting up Steam."); }
+        if code == "steam_config" { return @tr("I couldn't change Steam's settings. Copy the line in Settings and paste it into the game's launch options."); }
         if code == "io" { return @tr("I couldn't read or write a file."); }
         return code;
     }
@@ -61,6 +64,7 @@ export global Tr {
         if kind == ToastKind.error { return error(code); }
         if kind == ToastKind.installed { return count == 1 ? @tr("{} is installed.", name) : @tr("{} mods are installed.", count); }
         if kind == ToastKind.updated { return count == 1 ? @tr("{} was updated.", name) : @tr("{} mods were updated.", count); }
+        if kind == ToastKind.steam { return @tr("Steam is set up: its Play button now opens SMAPI."); }
         return @tr("{} was removed.", name);
     }
 
@@ -81,6 +85,16 @@ export global Tr {
         return installed ? @tr("Play") : @tr("Install SMAPI");
     }
 
+    public pure function steam(status: SteamStatus) -> string {
+        if status == SteamStatus.no-smapi { return @tr("Install SMAPI first."); }
+        if status == SteamStatus.pending { return @tr("Steam isn't set up yet: its Play button opens the game without mods."); }
+        return @tr("Steam's Play button already opens SMAPI.");
+    }
+
+    public pure function setup-steam(busy: bool) -> string {
+        return busy ? @tr("Setting up…") : @tr("Set up Steam");
+    }
+
     public pure function downloads(count: int) -> string {
         if count >= 1000000 { return @tr("{}M downloads", Math.round(count / 100000) / 10); }
         if count >= 1000 { return @tr("{}K downloads", Math.round(count / 1000)); }
@@ -98,14 +112,14 @@ export global Tr {
     /// `name` is the Nexus category; empty means all of them.
     public pure function category(name: string) -> string {
         if name == "" { return @tr("category" => "All"); }
-        if name == "Gameplay Mechanics" { return @tr("Gameplay Mechanics"); }
+        if name == "Gameplay Mechanics" { return @tr("Gameplay"); }
         if name == "Characters" { return @tr("Characters"); }
         if name == "Portraits" { return @tr("Portraits"); }
-        if name == "Visuals and Graphics" { return @tr("Visuals and Graphics"); }
+        if name == "Visuals and Graphics" { return @tr("Graphics"); }
         if name == "Items" { return @tr("Items"); }
         if name == "Dialogue" { return @tr("Dialogue"); }
         if name == "Miscellaneous" { return @tr("Miscellaneous"); }
-        if name == "Livestock and Animals" { return @tr("Livestock and Animals"); }
+        if name == "Livestock and Animals" { return @tr("Farm animals"); }
         if name == "Furniture" { return @tr("Furniture"); }
         if name == "User Interface" { return @tr("User Interface"); }
         if name == "Maps" { return @tr("Maps"); }

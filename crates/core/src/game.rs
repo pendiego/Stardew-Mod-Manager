@@ -11,10 +11,11 @@ pub fn is_game_dir(dir: &Path) -> bool {
     dir.join("Stardew Valley.dll").is_file()
 }
 
-fn steam_dir() -> Option<PathBuf> {
+/// The Steam folder and the game folder it installed.
+pub(crate) fn steam_dirs() -> Option<(PathBuf, PathBuf)> {
     let steam = steamlocate::SteamDir::locate().ok()?;
     let (app, library) = steam.find_app(413150).ok()??;
-    Some(library.resolve_app_dir(&app))
+    Some((steam.path().to_owned(), library.resolve_app_dir(&app)))
 }
 
 /// Steam, then the usual GOG folders, then the Xbox app folder.
@@ -25,7 +26,7 @@ pub fn find() -> Option<PathBuf> {
             .map(move |sub| PathBuf::from(format!("{root}\\{sub}\\Stardew Valley")))
     });
     let xbox = ('C'..='H').map(|d| PathBuf::from(format!("{d}:\\Program Files\\ModifiableWindowsApps\\Stardew Valley")));
-    steam_dir().into_iter().chain(gog).chain(xbox).find(|p| is_game_dir(p))
+    steam_dirs().map(|(_, game)| game).into_iter().chain(gog).chain(xbox).find(|p| is_game_dir(p))
 }
 
 /// First three parts of the game version in `Stardew Valley.deps.json`.
