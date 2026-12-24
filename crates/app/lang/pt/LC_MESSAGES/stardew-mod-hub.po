@@ -530,3 +530,12 @@ msgstr "{} foi atualizado."
 
 msgid "{}, the latest"
 msgstr "{}, a mais nova"
+
+msgid "Minimize"
+msgstr "Minimizar"
+
+msgid "Maximize"
+msgstr "Maximizar"
+
+msgid "Restore"
+msgstr "Restaurar"

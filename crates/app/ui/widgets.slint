@@ -358,7 +358,7 @@ export component Select inherits GameButton {
     }
 }
 
-/// Place it 64px high with its lower part under the panel it belongs to.
+/// The panel it belongs to covers its lowest 8px.
 export component Tab inherits Control {
     in property <string> text;
     in property <image> icon;
@@ -370,7 +370,6 @@ export component Tab inherits Control {
     art: Art.tab;
     plain: root.selected ? Theme.parchment : Theme.slot;
     label: root.text;
-    height: 64px;
     preferred-width: Theme.grid(content.preferred-width);
     min-width: Theme.grid(content.min-width);
     accessible-role: tab;
@@ -380,7 +379,9 @@ export component Tab inherits Control {
     content := HorizontalLayout {
         padding-left: 20px;
         padding-right: 24px;
-        padding-top: 8px;
+        // The frame's top edge.
+        padding-top: 12px;
+        padding-bottom: 8px;
         spacing: 8px;
         if Art.loaded && !root.compact: Icon {
             source: root.icon;

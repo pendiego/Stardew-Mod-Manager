@@ -6,6 +6,7 @@ import { Installed, InstalledState, InstalledRow } from "installed.slint";
 import { Updates, UpdatesState, UpdateRow } from "updates.slint";
 import { Settings, SettingsState, FirstRun } from "settings.slint";
 import { Overlays, DetailState, PlanState, PlanKind, PlanRow, WaitingState } from "dialogs.slint";
+import { TitleBar } from "titlebar.slint";
 import { InstallState, Tr } from "text.slint";
 
 export { Art, Frame, Hub, Page, Dialog, Toast, ToastKind, ExploreState, ModRow, InstallState }
@@ -22,7 +23,8 @@ component PageTab inherits Rectangle {
     min-width: tab.min-width;
     preferred-width: tab.preferred-width;
     tab := Tab {
-        y: root.page == Hub.page ? 0px : 8px;
+        y: self.selected ? 0px : 4px;
+        height: root.height - self.y;
         text: root.text;
         icon: root.icon;
         icon-k: root.icon-k;
@@ -53,6 +55,8 @@ export component AppWindow inherits Window {
     min-width: 1024px;
     min-height: 700px;
     background: Theme.slot;
+    no-frame: true;
+    resize-border-width: self.maximized ? 0px : 4px;
     default-font-family: Theme.body-font;
     default-font-size: 20px;
     forward-focus: shortcuts;
@@ -103,8 +107,8 @@ export component AppWindow inherits Window {
         // The panel covers the lower edge of the tabs.
         if !Hub.needs-game: HorizontalLayout {
             x: 40px;
-            y: 20px;
-            height: 72px;
+            y: 44px;
+            height: 64px;
             width: self.preferred-width;
             spacing: 4px;
             accessible-role: tab-list;
@@ -117,7 +121,7 @@ export component AppWindow inherits Window {
 
         if !Hub.needs-game: GameButton {
             x: parent.width - self.width - 40px;
-            y: 24px;
+            y: 48px;
             width: self.preferred-width;
             text: Tr.play(Hub.smapi-installed, Hub.smapi-progress);
             icon: Art.play;
@@ -127,9 +131,9 @@ export component AppWindow inherits Window {
 
         Panel {
             x: 24px;
-            y: 84px;
+            y: 100px;
             width: parent.width - 48px;
-            height: parent.height - self.y - 24px;
+            height: parent.height - 116px;
 
             Rectangle {
                 x: 32px;
@@ -151,6 +155,22 @@ export component AppWindow inherits Window {
             }
         }
 
-        Overlays { }
+        Overlays {
+            y: 40px;
+            height: parent.height - 40px;
+        }
+    }
+
+    // After the overlays, so the window can be moved and closed while a dialog is open.
+    TitleBar {
+        y: 0px;
+        maximized: root.maximized;
+        minimize => { root.minimized = true; }
+        toggle-maximize => { root.maximized = !root.maximized; }
+        close => { root.close(); }
+    }
+    if !root.maximized: Rectangle {
+        border-width: 4px;
+        border-color: Theme.ink;
     }
 }

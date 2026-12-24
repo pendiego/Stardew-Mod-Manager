@@ -1,0 +1,102 @@
+import { Theme } from "theme.slint";
+import { Title } from "widgets.slint";
+
+component WindowButton inherits TouchArea {
+    in property <string> label;
+    in property <color> hover: Theme.light.with-alpha(0.2);
+
+    width: 48px;
+    height: 36px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    if root.has-hover: Rectangle {
+        background: root.hover;
+    }
+    // The window's border covers the top 4px.
+    Rectangle {
+        x: 16px;
+        y: 12px;
+        width: 16px;
+        height: 16px;
+        @children
+    }
+}
+
+/// Replaces the system's title bar. The glyphs are drawn here, so it works without the game's art.
+export component TitleBar inherits Rectangle {
+    in property <bool> maximized;
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+
+    height: 40px;
+    background: Theme.soft;
+
+    WindowMoveArea {
+        TouchArea {
+            double-clicked => { root.toggle-maximize(); }
+        }
+    }
+    Image {
+        x: 12px;
+        y: 4px;
+        width: 32px;
+        height: 32px;
+        source: @image-url("icon.png");
+        image-rendering: pixelated;
+        accessible-role: none;
+    }
+    Title {
+        x: 52px;
+        y: 4px;
+        height: 32px;
+        text: "Stardew Mod Hub";
+        font-size: 20px;
+        color: Theme.light;
+    }
+    HorizontalLayout {
+        x: parent.width - self.width - (root.maximized ? 0px : 4px);
+        y: 0px;
+        width: 144px;
+        height: 36px;
+
+        WindowButton {
+            label: @tr("Minimize");
+            clicked => { root.minimize(); }
+            Rectangle {
+                y: 12px;
+                height: 4px;
+                background: Theme.light;
+            }
+        }
+        WindowButton {
+            label: root.maximized ? @tr("Restore") : @tr("Maximize");
+            clicked => { root.toggle-maximize(); }
+            if !root.maximized: Rectangle {
+                border-width: 4px;
+                border-color: Theme.light;
+            }
+            if root.maximized: Rectangle {
+                Rectangle { x: 4px; y: 0px; width: 12px; height: 4px; background: Theme.light; }
+                Rectangle { x: 12px; y: 4px; width: 4px; height: 8px; background: Theme.light; }
+                Rectangle { x: 0px; y: 4px; width: 12px; height: 12px; border-width: 4px; border-color: Theme.light; }
+            }
+        }
+        WindowButton {
+            label: @tr("Close");
+            hover: Theme.danger;
+            clicked => { root.close(); }
+            for i in 4: Rectangle {
+                Rectangle { x: i * 4px; y: i * 4px; width: 4px; height: 4px; background: Theme.light; }
+                Rectangle { x: 12px - i * 4px; y: i * 4px; width: 4px; height: 4px; background: Theme.light; }
+            }
+        }
+    }
+    Rectangle {
+        y: 36px;
+        height: 4px;
+        background: Theme.ink;
+    }
+}
