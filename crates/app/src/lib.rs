@@ -4,6 +4,7 @@ pub mod art;
 mod catalog;
 mod ops;
 mod settings;
+mod sound;
 mod state;
 mod thumbs;
 

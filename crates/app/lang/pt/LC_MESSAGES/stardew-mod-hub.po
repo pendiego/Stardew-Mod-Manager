@@ -432,8 +432,8 @@ msgstr "O Stardew Valley não está nessa pasta."
 msgid "This copy of Stardew Valley is too old. Mods need version 1.6.14 or newer."
 msgstr "Essa cópia do Stardew Valley é antiga demais. Os mods precisam da versão 1.6.14 ou mais nova."
 
-msgid "The art comes from your own copy of the game."
-msgstr "A arte vem da sua própria cópia do jogo."
+msgid "The art and the sounds come from your own copy of the game."
+msgstr "A arte e os sons vêm da sua própria cópia do jogo."
 
 msgid "The download arrived damaged. Try again."
 msgstr "O download chegou com defeito. Tente de novo."
@@ -616,9 +616,6 @@ msgstr "Abrir o Nexus"
 msgid "Set up Steam"
 msgstr "Ajustar a Steam"
 
-msgid "Setting up…"
-msgstr "Ajustando…"
-
 msgid "Steam isn't set up yet: its Play button opens the game without mods."
 msgstr "A Steam ainda não está ajustada: o botão Jogar dela abre o jogo sem mods."
 
@@ -681,3 +678,15 @@ msgstr "Procurar atualização"
 
 msgid "Made with"
 msgstr "Feito com"
+
+msgid "Sounds"
+msgstr "Sons"
+
+msgid "Plays the game's own sounds."
+msgstr "Toca os sons do próprio jogo."
+
+msgid "Off"
+msgstr "Desligados"
+
+msgid "On"
+msgstr "Ligados"

@@ -94,10 +94,6 @@ export global Tr {
         return @tr("Steam's Play button already opens SMAPI.");
     }
 
-    public pure function setup-steam(busy: bool) -> string {
-        return busy ? @tr("Setting up…") : @tr("Set up Steam");
-    }
-
     public pure function app-update(update: AppUpdate, version: string) -> string {
         if update == AppUpdate.checking { return @tr("Looking for a new version…"); }
         if update == AppUpdate.latest { return @tr("This is the latest version."); }

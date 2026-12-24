@@ -38,7 +38,7 @@ export component Updates inherits Rectangle {
             GameButton {
                 text: @tr("Check again");
                 primary: false;
-                enabled: !UpdatesState.checking;
+                loading: UpdatesState.checking;
                 clicked => { UpdatesState.check(); }
             }
             GameButton {
@@ -93,9 +93,10 @@ export component Updates inherits Rectangle {
                     }
                 }
             }
-            if UpdatesState.rows.length == 0 && !UpdatesState.checking: EmptyState {
-                text: @tr("Everything is up to date.");
-                action: @tr("Find mods");
+            if UpdatesState.rows.length == 0: EmptyState {
+                loading: UpdatesState.checking;
+                text: UpdatesState.checking ? "" : @tr("Everything is up to date.");
+                action: UpdatesState.checking ? "" : @tr("Find mods");
                 clicked => { Hub.page = Page.explore; }
             }
             bar := ScrollBar {

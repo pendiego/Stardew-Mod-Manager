@@ -160,12 +160,13 @@ component GameStep inherits Step {
         folder := GameButton {
             text: @tr("Choose folder…");
             primary: false;
+            opens: true;
             clicked => { Hub.choose-game(); }
         }
         GameButton {
-            text: Hub.searching && SetupState.copies.length > 0 ? @tr("Searching…") : @tr("Search again");
+            text: @tr("Search again");
             primary: false;
-            enabled: !Hub.searching;
+            loading: Hub.searching;
             clicked => { Hub.detect-game(); }
         }
     }
@@ -200,8 +201,8 @@ component SmapiStep inherits Step {
     if Hub.steam == SteamStatus.pending: HorizontalLayout {
         alignment: center;
         GameButton {
-            text: Tr.setup-steam(Hub.steam-busy);
-            enabled: !Hub.steam-busy;
+            text: @tr("Set up Steam");
+            loading: Hub.steam-busy;
             clicked => { Hub.setup-steam(); }
         }
     }

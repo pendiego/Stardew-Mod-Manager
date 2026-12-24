@@ -1,5 +1,5 @@
 import { Theme, Motion, Art, Frame } from "theme.slint";
-import { Hub, Dialog } from "hub.slint";
+import { Hub, Dialog, Sound } from "hub.slint";
 import { InstallState, Tr } from "text.slint";
 
 export component Title inherits Text {
@@ -130,11 +130,36 @@ export component Bubble inherits Skin {
     art: Art.bubble;
 }
 
+/// Something is on its way.
+export component Dots {
+    property <int> hopping;
+
+    width: 32px;
+    height: 12px;
+    Timer {
+        interval: Motion.hop;
+        running: true;
+        triggered => { root.hopping = Math.mod(root.hopping + 1, 4); }
+    }
+    for i in 3: Rectangle {
+        x: i * 12px;
+        y: i == root.hopping ? 0px : 4px;
+        width: 8px;
+        height: 8px;
+        background: Theme.ink;
+    }
+}
+
 /// Everything clickable: mouse, keyboard focus, hover, pressed and disabled looks, accessibility.
 /// Children are drawn over the hover look, and controls among them get their own clicks.
 export component Control inherits Skin {
     in property <string> label;
     in property <bool> enabled: true;
+    /// Still at work on the last click, so it takes no other.
+    in property <bool> loading;
+    /// A click opens another window, which takes a moment to show.
+    in property <bool> opens;
+    in property <Sound> sound: Sound.click;
     /// False leaves it out of Tab navigation, for lists that move with the arrow keys.
     in property <bool> tab-stop: true;
     /// Part of a dialog or a toast. While a dialog is open, Tab skips everything else.
@@ -143,13 +168,18 @@ export component Control inherits Skin {
     in property <length> outline-inset: -4px;
     out property <bool> has-hover: area.has-hover;
     out property <bool> pressed: area.pressed;
+    property <bool> opening;
+    out property <bool> busy: root.loading || root.opening;
     callback clicked();
     callback focus-gained();
     /// Keys other than Enter and Space.
     callback key(event: KeyEvent) -> EventResult;
 
     function activate() {
-        if root.enabled {
+        if root.enabled && !root.busy {
+            // First, so that what the click leads to can play over it.
+            Hub.sound(root.sound);
+            root.opening = root.opens;
             root.clicked();
         }
     }
@@ -162,6 +192,12 @@ export component Control inherits Skin {
     accessible-label: root.label;
     accessible-enabled: root.enabled;
     accessible-action-default => { root.activate(); }
+
+    Timer {
+        interval: Motion.open;
+        running: root.opening;
+        triggered => { root.opening = false; }
+    }
 
     // The outline is for keyboard users, so a click does not take the focus.
     scope := FocusScope {
@@ -183,7 +219,7 @@ export component Control inherits Skin {
 
     area := TouchArea {
         enabled: root.enabled;
-        mouse-cursor: pointer;
+        mouse-cursor: root.busy ? progress : pointer;
         clicked => {
             Hub.focus-visible = false;
             root.activate();
@@ -236,7 +272,13 @@ export component GameButton inherits Control {
         height: parent.height - 16px;
         background: Theme.light.with-alpha(0.4);
     }
+    if root.busy: Dots {
+        x: Theme.snap((parent.width - self.width) / 2);
+        y: 16px;
+    }
     content := HorizontalLayout {
+        // Its text still sets the width.
+        visible: !root.busy;
         y: root.pressed ? 4px : 0px;
         alignment: center;
         padding-left: 16px;
@@ -291,11 +333,15 @@ export component Link inherits Control {
     bare: true;
     label: root.text;
 
-    Body {
+    name := Body {
         x: 8px;
         width: parent.width - 16px;
         color: Theme.soft;
         text: root.text + "  >";
+    }
+    if root.busy: Dots {
+        x: Theme.grid(name.preferred-width) + 24px;
+        y: 8px;
     }
 }
 
@@ -319,17 +365,22 @@ export component Switch inherits Control {
     height: 48px;
     bare: true;
     outline-inset: 0px;
+    sound: Sound.toggle;
     accessible-role: switch;
     accessible-checkable: true;
     accessible-checked: root.on;
 
-    if Art.loaded: Icon {
+    if root.busy: Dots {
+        x: 8px;
+        y: 16px;
+    }
+    if !root.busy && Art.loaded: Icon {
         width: 100%;
         height: 100%;
         source: root.on ? Art.check-on : Art.check-off;
         k: 4;
     }
-    if !Art.loaded: Rectangle {
+    if !root.busy && !Art.loaded: Rectangle {
         x: 8px;
         y: 8px;
         width: 32px;
@@ -385,6 +436,7 @@ export component Select inherits GameButton {
 
     function choose(index: int) {
         if index >= 0 && index < root.options.length && index != root.current {
+            Hub.sound(Sound.click);
             root.current = index;
             root.selected(index);
         }
@@ -659,10 +711,15 @@ export component ScrollBar inherits Rectangle {
 export component EmptyState inherits VerticalLayout {
     in property <string> text;
     in property <string> action;
+    in property <bool> loading;
     callback clicked();
 
     alignment: center;
     spacing: 16px;
+    if root.loading: HorizontalLayout {
+        alignment: center;
+        Dots { }
+    }
     Body {
         text: root.text;
         font-size: Theme.size-title;
@@ -682,6 +739,7 @@ export component Notice inherits Bubble {
     in property <string> text;
     in property <string> action;
     in property <bool> action-enabled: true;
+    in property <bool> action-loading;
     callback clicked();
 
     height: Theme.grid(content.preferred-height);
@@ -698,6 +756,7 @@ export component Notice inherits Bubble {
         GameButton {
             text: root.action;
             enabled: root.action-enabled;
+            loading: root.action-loading;
             clicked => { root.clicked(); }
         }
     }
@@ -708,6 +767,7 @@ export component Banner inherits Bubble {
     in property <string> text;
     in property <string> action;
     in property <bool> action-enabled: true;
+    in property <bool> action-loading;
     callback clicked();
 
     height: 80px;
@@ -722,6 +782,7 @@ export component Banner inherits Bubble {
         GameButton {
             text: root.action;
             enabled: root.action-enabled;
+            loading: root.action-loading;
             clicked => { root.clicked(); }
         }
     }

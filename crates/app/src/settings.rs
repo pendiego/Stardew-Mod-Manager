@@ -13,6 +13,7 @@ pub struct Settings {
     /// `pt` or `en`; `None` follows the system.
     pub lang: Option<String>,
     pub show_adult: bool,
+    pub muted: bool,
     /// The onboarding was finished.
     pub onboarded: bool,
 }

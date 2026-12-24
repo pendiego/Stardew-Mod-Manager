@@ -9,6 +9,7 @@ pub mod mods;
 pub mod net;
 pub mod nexus;
 pub mod smapi;
+pub mod sound;
 pub mod steam;
 pub mod update;
 pub mod version;

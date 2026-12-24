@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Motion } from "theme.slint";
 import { Hub, Dialog, Toast, ToastKind } from "hub.slint";
-import { Title, Body, Panel, Bubble, GameButton, ActionButton, CloseButton, ScrollBar } from "widgets.slint";
+import { Title, Body, Panel, Bubble, GameButton, ActionButton, CloseButton, Dots, ScrollBar } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
 
 export global DetailState {
@@ -9,6 +9,7 @@ export global DetailState {
     in property <string> author;
     in property <string> version;
     in property <image> picture;
+    in property <bool> picture-loading;
     /// From the compatibility list.
     in property <string> note;
     in property <string> broke-in;
@@ -170,6 +171,10 @@ component DetailDialog inherits Modal {
                     source: DetailState.picture;
                     accessible-role: none;
                 }
+                if DetailState.picture-loading && DetailState.picture.width == 0: Dots {
+                    x: Theme.snap((parent.width - self.width) / 2);
+                    y: Theme.snap((parent.height - self.height) / 2);
+                }
             }
             VerticalLayout {
                 alignment: start;
@@ -260,18 +265,21 @@ component DetailDialog inherits Modal {
                 modal: true;
                 text: "Nexus";
                 primary: false;
+                opens: true;
                 clicked => { DetailState.open-nexus(); }
             }
             if DetailState.has-github: GameButton {
                 modal: true;
                 text: "GitHub";
                 primary: false;
+                opens: true;
                 clicked => { DetailState.open-github(); }
             }
             if DetailState.unofficial != "": GameButton {
                 modal: true;
                 text: @tr("Unofficial update");
                 primary: false;
+                opens: true;
                 clicked => { DetailState.open-unofficial(); }
             }
             Rectangle { horizontal-stretch: 1; }
@@ -399,11 +407,13 @@ component WaitingDialog inherits Modal {
                 modal: true;
                 text: @tr("Choose file…");
                 primary: false;
+                opens: true;
                 clicked => { WaitingState.choose-file(); }
             }
             GameButton {
                 modal: true;
                 text: @tr("Open page");
+                opens: true;
                 clicked => { WaitingState.open-page(); }
             }
         }
@@ -490,6 +500,7 @@ component ToastView inherits Bubble {
                     modal: true;
                     text: @tr("Restart now");
                     enabled: !Hub.steam-busy;
+                    loading: Hub.restarting;
                     clicked => { Hub.restart(); }
                 }
                 GameButton {

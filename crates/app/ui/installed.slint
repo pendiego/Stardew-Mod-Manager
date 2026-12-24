@@ -54,7 +54,7 @@ component InstalledRowView inherits RowFrame {
         y: 28px;
         label: root.mod.name;
         on: root.mod.enabled;
-        enabled: !root.mod.busy;
+        loading: root.mod.busy;
         clicked => { root.toggle(); }
         focus-gained => { root.focus-gained(); }
     }
@@ -104,13 +104,15 @@ component InstalledRowView inherits RowFrame {
         GameButton {
             text: @tr("Open folder");
             primary: false;
+            opens: true;
             clicked => { root.open-folder(); }
             focus-gained => { root.focus-gained(); }
         }
         GameButton {
             text: @tr("Uninstall");
             primary: false;
-            enabled: !root.mod.busy;
+            enabled: !root.valid || !root.mod.busy;
+            loading: !root.valid && root.mod.busy;
             clicked => { root.uninstall(); }
             focus-gained => { root.focus-gained(); }
         }
@@ -137,18 +139,21 @@ export component Installed inherits Rectangle {
             }
             GameButton {
                 text: @tr("Add file…");
+                opens: true;
                 clicked => { InstalledState.add-file(); }
             }
             GameButton {
                 text: @tr("Open Mods folder");
+                opens: true;
                 primary: false;
                 clicked => { InstalledState.open-mods(); }
             }
         }
         if !Hub.smapi-installed || Hub.steam == SteamStatus.pending: Banner {
             text: !Hub.smapi-installed ? Tr.error("smapi_missing") : Tr.steam(Hub.steam);
-            action: !Hub.smapi-installed ? Tr.play(false, Hub.smapi-progress) : Tr.setup-steam(Hub.steam-busy);
-            action-enabled: Hub.smapi-installed ? !Hub.steam-busy : Hub.smapi-progress == -2;
+            action: !Hub.smapi-installed ? Tr.play(false, Hub.smapi-progress) : @tr("Set up Steam");
+            action-enabled: Hub.smapi-installed || Hub.smapi-progress == -2;
+            action-loading: Hub.smapi-installed && Hub.steam-busy;
             clicked => {
                 if Hub.smapi-installed {
                     Hub.setup-steam();

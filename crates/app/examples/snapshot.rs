@@ -1,8 +1,9 @@
 //! Renders one page to a PNG with sample data, the way the app draws it.
 //!
-//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]`
+//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--busy] [--bench]`
 //!
 //! `--at` is the milliseconds since the page opened; without it every animation is over.
+//! `--busy` shows everything that can be loading as loading.
 
 use std::{
     cell::Cell,
@@ -40,6 +41,7 @@ struct Args {
     lang: String,
     art: bool,
     at: Duration,
+    busy: bool,
     bench: bool,
 }
 
@@ -47,7 +49,7 @@ fn args() -> Option<Args> {
     let mut args = std::env::args().skip(1);
     let (page, out) = (args.next()?, args.next()?.into());
     let at = Duration::from_secs(10);
-    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), art: true, at, bench: false };
+    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), art: true, at, busy: false, bench: false };
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--size" => {
@@ -60,6 +62,7 @@ fn args() -> Option<Args> {
             "--no-art" => a.art = false,
             "--at" => a.at = Duration::from_millis(args.next()?.parse().ok()?),
             "--bench" => a.bench = true,
+            "--busy" => a.busy = true,
             _ => return None,
         }
     }
@@ -114,6 +117,15 @@ const GAME: &str = "D:\\SteamLibrary\\steamapps\\common\\Stardew Valley";
 fn fill(ui: &AppWindow, args: &Args) {
     let hub = ui.global::<Hub>();
     let toast = |id, kind, code: &str, detail: &str, undo| Toast { id, kind, code: code.into(), detail: detail.into(), count: 1, undo };
+    hub.set_searching(args.busy);
+    hub.set_steam_busy(args.busy);
+    hub.set_restarting(args.busy);
+    ui.global::<ExploreState>().set_loading(args.busy);
+    ui.global::<UpdatesState>().set_checking(args.busy);
+    ui.global::<SettingsState>().set_refreshing(args.busy);
+    ui.global::<SettingsState>().set_clearing_backups(args.busy);
+    ui.global::<DetailState>().set_loading(args.busy);
+    ui.global::<DetailState>().set_picture_loading(args.busy);
     let (page, dialog) = match args.page.as_str() {
         "explore" => (Page::Explore, Dialog::None),
         "offline" => {
@@ -131,6 +143,7 @@ fn fill(ui: &AppWindow, args: &Args) {
                 Some("downloading") => AppUpdate::Downloading,
                 Some("ready") => AppUpdate::Ready,
                 Some("failed") => AppUpdate::Failed,
+                _ if args.busy => AppUpdate::Checking,
                 _ => AppUpdate::Idle,
             });
             hub.set_update_version("0.2.0".into());
@@ -191,7 +204,7 @@ fn fill(ui: &AppWindow, args: &Args) {
         enabled,
         problem: problem.into(),
         missing: missing.into(),
-        busy: false,
+        busy: args.busy && matches!(name, "Machine Control Panel" | "Old portraits"),
     };
     let state = ui.global::<InstalledState>();
     state.set_rows(model([
@@ -291,7 +304,7 @@ fn set_language_and_art(art: &Art, args: &Args) {
 
 fn main() {
     let Some(args) = args() else {
-        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]");
+        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--busy] [--bench]");
         std::process::exit(2);
     };
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);

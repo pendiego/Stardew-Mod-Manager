@@ -37,6 +37,7 @@ All in `widgets.slint`, except the dialog base.
 | `Bubble` | Menus, toasts and other small boxes. 16px border |
 | `Title`, `Body` | All text |
 | `GameButton` | An action. `primary: false` for the secondary ones, `filled` for a percentage |
+| `Dots` | Something is on its way. `loading` already adds it to buttons |
 | `ActionButton` | The one button of a mod. Its text and color follow `InstallState` |
 | `CloseButton` | Closes a dialog, top right. `Modal` already adds it |
 | `Segmented` | A few choices, all visible |
@@ -70,6 +71,8 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 | `Motion.quick` (120ms) | Feedback to a click or a key |
 | `Motion.enter` (200ms) | Something appears |
 | `Motion.step` (240ms) | One step gives way to the next |
+| `Motion.hop` (160ms) | Between two hops of `Dots` |
+| `Motion.open` (2s) | How long a button that opens another window looks busy |
 | `Motion.ease` | `cubic-bezier(0.23, 1, 0.32, 1)` |
 
 - Moving positions go through `Theme.snap`, so things move 4px at a time, like in the game.
@@ -80,6 +83,15 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 - Only animate small areas. The software renderer takes 7 to 16ms to redraw the whole window, so nothing moves in the background.
 - Closing is instant.
 - Slint already turns animations off when Windows animation effects are off. No code is needed.
+
+## Answering a click
+
+- Everything that inherits `Control` plays a sound. `sound` picks another one than `Sound.click`.
+- Work that can take more than an instant sets `loading`: the button shows `Dots` instead of its text, keeps its width and takes no other click. Use `enabled: false` only for what cannot be done now.
+- A button that opens a web page, a folder, a file dialog or the game sets `opens`, because nothing tells us when the other window shows.
+- A list that waits for new rows keeps the old ones, dimmed. An empty one sets `loading` on its `EmptyState`.
+- `src/sound.rs` maps each `Sound` to the game's effect. A new one must be a cue that plays one wave as it is.
+- Check with `snapshot <page> <out.png> --busy`.
 
 ## Words
 

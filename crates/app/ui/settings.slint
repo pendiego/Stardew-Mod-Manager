@@ -10,6 +10,7 @@ export global SettingsState {
     in property <string> game-dir;
     in property <string> downloads-dir;
     in property <bool> show-adult;
+    in property <bool> muted;
     /// Empty when SMAPI is not installed.
     in property <string> smapi-version;
     in property <string> smapi-latest;
@@ -19,11 +20,13 @@ export global SettingsState {
     in property <bool> refreshing;
     in property <int> cache-size;
     in property <int> backup-size;
+    in property <bool> clearing-backups;
     in property <string> app-version;
 
     callback choose-downloads();
     callback set-language(code: string);
     callback set-adult(show: bool);
+    callback set-muted(muted: bool);
     callback refresh-index();
     callback clear-cache();
     callback clear-backups();
@@ -118,8 +121,8 @@ component SteamCard inherits RowFrame {
                 }
             }
             if Hub.steam == SteamStatus.pending: GameButton {
-                text: Tr.setup-steam(Hub.steam-busy);
-                enabled: !Hub.steam-busy;
+                text: @tr("Set up Steam");
+                loading: Hub.steam-busy;
                 clicked => { Hub.setup-steam(); }
             }
         }
@@ -133,12 +136,12 @@ component GameSection inherits Section {
         value: SettingsState.game-dir;
         break-anywhere: true;
         GameButton {
-            text: Hub.searching ? @tr("Searching…") : @tr("Detect");
+            text: @tr("Detect");
             primary: false;
-            enabled: !Hub.searching;
+            loading: Hub.searching;
             clicked => { Hub.detect-game(); }
         }
-        GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
+        GameButton { text: @tr("Choose…"); primary: false; opens: true; clicked => { Hub.choose-game(); } }
     }
     Card {
         name: "SMAPI";
@@ -181,9 +184,18 @@ component PreferencesSection inherits Section {
         }
     }
     Card {
+        name: @tr("Sounds");
+        value: @tr("Plays the game's own sounds.");
+        Segmented {
+            options: [@tr("Off"), @tr("On")];
+            current: SettingsState.muted ? 0 : 1;
+            selected(i) => { SettingsState.set-muted(i == 0); }
+        }
+    }
+    Card {
         name: @tr("Downloads");
         value: @tr("Where I look for files downloaded from Nexus: {}", "\n" + SettingsState.downloads-dir);
-        GameButton { text: @tr("Choose…"); primary: false; clicked => { SettingsState.choose-downloads(); } }
+        GameButton { text: @tr("Choose…"); primary: false; opens: true; clicked => { SettingsState.choose-downloads(); } }
     }
 }
 
@@ -195,14 +207,19 @@ component StorageSection inherits Section {
         GameButton {
             text: @tr("Refresh");
             primary: false;
-            enabled: !SettingsState.refreshing;
+            loading: SettingsState.refreshing;
             clicked => { SettingsState.refresh-index(); }
         }
     }
     Card {
         name: @tr("Cache");
         value: @tr("Images and data I downloaded ({}). Safe to delete.", Tr.size(SettingsState.cache-size));
-        GameButton { text: @tr("Clear cache"); primary: false; clicked => { SettingsState.clear-cache(); } }
+        GameButton {
+            text: @tr("Clear cache");
+            primary: false;
+            enabled: SettingsState.cache-size > 0;
+            clicked => { SettingsState.clear-cache(); }
+        }
     }
     Card {
         name: @tr("Old versions");
@@ -211,6 +228,7 @@ component StorageSection inherits Section {
             text: @tr("Delete backups");
             primary: false;
             enabled: SettingsState.backup-size > 0;
+            loading: SettingsState.clearing-backups;
             clicked => { SettingsState.clear-backups(); }
         }
     }
@@ -261,7 +279,8 @@ component AppCard inherits RowFrame {
                     : root.ready ? @tr("Restart now") : @tr("Check for updates");
                 primary: root.downloading || root.ready;
                 filled: root.downloading ? Hub.update-progress : -1;
-                enabled: root.ready ? !Hub.steam-busy : Hub.update != AppUpdate.checking && !root.downloading;
+                enabled: root.ready ? !Hub.steam-busy : !root.downloading;
+                loading: Hub.update == AppUpdate.checking || Hub.restarting;
                 clicked => {
                     if root.ready {
                         Hub.restart();
@@ -294,6 +313,7 @@ component AboutSection inherits Section {
                 { text: "Pixelify Sans, Jersey 20 (OFL 1.1)", url: "https://github.com/eifetx/Pixelify-Sans" },
             ]: Link {
                 text: credit.text;
+                opens: true;
                 clicked => { SettingsState.open-link(credit.url); }
             }
         }
@@ -306,7 +326,7 @@ component AboutSection inherits Section {
             spacing: 8px;
             Body {
                 wrap: word-wrap;
-                text: @tr("The art comes from your own copy of the game.");
+                text: @tr("The art and the sounds come from your own copy of the game.");
             }
             Body {
                 wrap: word-wrap;

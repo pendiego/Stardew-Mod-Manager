@@ -38,6 +38,10 @@ export global Motion {
     out property <duration> enter: 200ms;
     /// One step gives way to the next.
     out property <duration> step: 240ms;
+    /// Between two hops of `Dots`.
+    out property <duration> hop: 160ms;
+    /// How long a button looks busy after it opens another window, which says nothing back.
+    out property <duration> open: 2s;
     out property <easing> ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 

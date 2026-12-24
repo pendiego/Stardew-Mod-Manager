@@ -30,11 +30,12 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::{
     AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
-    InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SetupState, SteamStatus, Toast,
-    ToastKind, UpdateRow, UpdatesState, WaitingState, art,
+    InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SetupState, Sound, SteamStatus,
+    Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
+    sound,
     thumbs::{self, Thumbs},
 };
 
@@ -71,7 +72,8 @@ struct State {
     total: usize,
     /// Answers to older queries are dropped.
     generation: u32,
-    loading: bool,
+    /// Offset of the page being fetched.
+    loading: Option<usize>,
     list_failed: bool,
     search_timer: Timer,
     thumbs: Thumbs,
@@ -103,6 +105,7 @@ struct State {
     /// Backup keys by toast.
     undo: HashMap<i32, Vec<String>>,
     sizes: (u64, u64),
+    clearing_backups: bool,
     exe: Option<PathBuf>,
     app_update: SelfUpdate,
     restart: bool,
@@ -164,6 +167,7 @@ struct Detail {
     description: String,
     loading: bool,
     picture: Option<Image>,
+    picture_loading: bool,
 }
 
 #[derive(Default)]
@@ -372,7 +376,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         entries: Vec::new(),
         total: 0,
         generation: 0,
-        loading: false,
+        loading: None,
         list_failed: false,
         search_timer: Timer::default(),
         thumbs,
@@ -392,6 +396,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         next_toast: 0,
         undo: HashMap::new(),
         sizes: (0, 0),
+        clearing_backups: false,
         exe,
         app_update: SelfUpdate::default(),
         restart: false,
@@ -468,6 +473,7 @@ fn connect(ui: &AppWindow, state: &State) {
     hub.on_dismiss(|id| act(|s| s.dismiss(id)));
     hub.on_check_app_update(|| act(|s| s.check_app(true)));
     hub.on_restart(|| act(State::restart));
+    hub.on_sound(|sound| with(|s| s.sound(sound)));
 
     let setup = ui.global::<SetupState>();
     setup.set_copies(ModelRc::from(state.models.copies.clone()));
@@ -635,6 +641,13 @@ fn connect(ui: &AppWindow, state: &State) {
             s.query();
         })
     });
+    settings.on_set_muted(|muted| {
+        act(|s| {
+            s.settings.muted = muted;
+            s.sound(Sound::Click);
+            s.save();
+        })
+    });
     settings.on_refresh_index(|| act(|s| s.refresh_index(true)));
     settings.on_open_link(|url| act(|s| s.try_open(url.as_str())));
     settings.on_clear_cache(|| {
@@ -653,9 +666,11 @@ fn connect(ui: &AppWindow, state: &State) {
     });
     settings.on_clear_backups(|| {
         act(|s| {
+            s.clearing_backups = s.game.is_some();
             s.op(
                 |game| mods::clear_backups(&game.join("Mods")),
                 |s, result| {
+                    s.clearing_backups = false;
                     // Undo needs the backups.
                     s.drop_undo(0);
                     s.check(result);
@@ -681,7 +696,8 @@ impl State {
     }
 
     fn try_open(&mut self, target: impl AsRef<std::ffi::OsStr>) {
-        self.check(open_path(target));
+        let target = target.as_ref().to_owned();
+        background(move || open_path(target), State::check);
     }
 
     /// Queues work on the game folder; `done` sees the folder as the work left it.
@@ -793,7 +809,8 @@ impl State {
         self.updates.clear();
         // An answer for the previous game is dropped.
         self.checking = false;
-        let (from, opened) = (dir.clone(), dir.clone());
+        let (from, opened, sounds) = (dir.clone(), dir.clone(), dir.clone());
+        thread::spawn(move || sound::load(&sounds));
         background(
             move || art::load(&dir),
             move |s, pieces| {
@@ -860,8 +877,12 @@ impl State {
             move |s, result| {
                 s.jobs.remove(&job);
                 match result {
-                    Ok(()) if s.game.as_ref() == Some(&from) => s.setup_steam(IfSteamRunning::Leave),
-                    Ok(()) => {}
+                    Ok(()) => {
+                        s.sound(Sound::Done);
+                        if s.game.as_ref() == Some(&from) {
+                            s.setup_steam(IfSteamRunning::Leave);
+                        }
+                    }
                     Err(e) => s.fail(e),
                 }
             },
@@ -939,11 +960,17 @@ impl State {
 
     /// Opens the app again once all work is done, also what was asked for meanwhile.
     fn restart(&mut self) {
+        self.restart = true;
         if self.steam_busy || self.pending_ops > 0 {
             return Timer::single_shot(Duration::from_millis(100), || with(State::restart));
         }
-        self.restart = true;
         let _ = slint::quit_event_loop();
+    }
+
+    fn sound(&self, sound: Sound) {
+        if !self.settings.muted {
+            sound::play(sound);
+        }
     }
 
     fn check(&mut self, result: Result<()>) {
@@ -960,6 +987,11 @@ impl State {
     }
 
     fn toast(&mut self, kind: ToastKind, code: &str, detail: String, count: usize, undo: Vec<String>) {
+        self.sound(match kind {
+            ToastKind::Error => Sound::Error,
+            ToastKind::Uninstalled => Sound::Removed,
+            ToastKind::Installed | ToastKind::Updated | ToastKind::Steam | ToastKind::AppUpdate => Sound::Done,
+        });
         let id = self.next_toast;
         self.next_toast += 1;
         self.toasts.push(Toast {
@@ -1010,8 +1042,12 @@ impl State {
             let keys: Vec<String> = outcome.replaced.into_iter().map(|(_, key)| key).collect();
             self.toast(ToastKind::Updated, "", name, keys.len(), keys);
         }
-        if let (Some(name), true) = (outcome.added.first(), announce) {
-            self.toast(ToastKind::Installed, "", name.clone(), outcome.added.len(), Vec::new());
+        if let Some(name) = outcome.added.first() {
+            if announce {
+                self.toast(ToastKind::Installed, "", name.clone(), outcome.added.len(), Vec::new());
+            } else {
+                self.sound(Sound::Done);
+            }
         }
         if let Some(e) = outcome.error {
             self.fail(e);
@@ -1091,7 +1127,7 @@ impl State {
     fn query(&mut self) {
         self.search_timer.stop();
         self.generation += 1;
-        self.loading = false;
+        self.loading = None;
         let showing_index_fallback = self.showing_index_fallback();
         self.list_failed = showing_index_fallback && self.on_nexus();
         if !self.on_nexus() || showing_index_fallback {
@@ -1106,13 +1142,13 @@ impl State {
     }
 
     fn more(&mut self) {
-        if self.on_nexus() && !self.loading && !self.list_failed && self.entries.len() < self.total {
+        if self.on_nexus() && self.loading.is_none() && !self.list_failed && self.entries.len() < self.total {
             self.fetch(self.entries.len());
         }
     }
 
     fn fetch(&mut self, offset: usize) {
-        self.loading = true;
+        self.loading = Some(offset);
         let generation = self.generation;
         let query = Query { offset: offset as u32, ..self.current_query() };
         background(
@@ -1121,7 +1157,7 @@ impl State {
                 if s.generation != generation {
                     return;
                 }
-                s.loading = false;
+                s.loading = None;
                 match result {
                     Ok((pages, total)) => {
                         s.list_failed = false;
@@ -1276,6 +1312,7 @@ impl State {
         self.open = Open::Detail(Box::new(Detail {
             description: entry.summary.clone(),
             loading: page.is_some(),
+            picture_loading: page.is_some(),
             picture: page.and_then(|p| self.pictures.get(&p).cloned()),
             entry,
         }));
@@ -1304,9 +1341,15 @@ impl State {
                     s.fail(e);
                 }
             });
-            if let Some(picture) = picture.and_then(|url| thumbs::load(&url, None, size)) {
-                post(move |s| current(s, &mut |detail| detail.picture = Some(Image::from_rgba8(picture.clone()))));
-            }
+            let picture = picture.and_then(|url| thumbs::load(&url, None, size));
+            post(move |s| {
+                current(s, &mut |detail| {
+                    detail.picture_loading = false;
+                    if let Some(picture) = &picture {
+                        detail.picture = Some(Image::from_rgba8(picture.clone()));
+                    }
+                })
+            });
         });
     }
 
@@ -1602,6 +1645,7 @@ impl State {
             (Some(true), Some(_)) => SteamStatus::Done,
         });
         hub.set_steam_busy(self.steam_busy);
+        hub.set_restarting(self.restart);
         hub.set_smapi_progress(self.smapi_progress().unwrap_or(-2));
         let (update, version, percent) = match &self.app_update {
             SelfUpdate::Idle => (AppUpdate::Idle, "", 0),
@@ -1635,7 +1679,8 @@ impl State {
         };
         sync(&self.models.explore, self.entries.iter().map(row).collect());
         let explore = ui.global::<ExploreState>();
-        explore.set_loading(self.loading);
+        explore.set_loading(self.loading == Some(0));
+        explore.set_loading_more(self.loading.is_some_and(|offset| offset > 0));
         explore.set_failed(if self.on_nexus() { self.list_failed } else { self.meta_failed });
     }
 
@@ -1716,6 +1761,7 @@ impl State {
         page.set_game_dir(self.game.as_deref().map(text).unwrap_or_default());
         page.set_downloads_dir(text(&self.settings.downloads()));
         page.set_show_adult(self.settings.show_adult);
+        page.set_muted(self.settings.muted);
         page.set_smapi_version(self.smapi.as_deref().unwrap_or_default().into());
         page.set_smapi_latest(index.smapi.version.as_str().into());
         let exe = self.game.as_ref().map(|g| g.join(game::SMAPI_EXE)).unwrap_or_default();
@@ -1725,6 +1771,7 @@ impl State {
         page.set_refreshing(self.refreshing);
         page.set_cache_size(kilobytes(self.sizes.0));
         page.set_backup_size(kilobytes(self.sizes.1));
+        page.set_clearing_backups(self.clearing_backups);
     }
 
     fn refresh_dialog(&mut self, ui: &AppWindow, haves: &Haves) {
@@ -1752,7 +1799,11 @@ impl State {
             }
             Open::ConfirmSteamClose => Dialog::Steam,
         };
-        ui.global::<Hub>().set_dialog(dialog);
+        let hub = ui.global::<Hub>();
+        if dialog != hub.get_dialog() {
+            self.sound(if dialog == Dialog::None { Sound::Close } else { Sound::Open });
+        }
+        hub.set_dialog(dialog);
     }
 
     fn refresh_detail(&self, ui: &AppWindow, detail: &Detail, haves: &Haves) {
@@ -1774,6 +1825,7 @@ impl State {
         page.set_unofficial(self.unofficial(entry).map(|(version, _)| version).unwrap_or_default().into());
         page.set_description(detail.description.as_str().into());
         page.set_loading(detail.loading);
+        page.set_picture_loading(detail.picture_loading);
         page.set_requires(needs.join(", ").into());
         page.set_both(entry.both());
         page.set_github_version(entry.github_version.as_deref().unwrap_or_default().into());
