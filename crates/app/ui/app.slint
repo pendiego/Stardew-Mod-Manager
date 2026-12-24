@@ -96,6 +96,12 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        capture-key-pressed(event) => {
+            if event.text == Key.Tab || event.text == Key.Backtab {
+                Hub.keyboard = true;
+            }
+            reject
+        }
         key-pressed(event) => {
             if event.text == Key.Escape && Hub.dialog != Dialog.none {
                 Hub.close-dialog();
