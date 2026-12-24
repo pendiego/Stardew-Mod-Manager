@@ -105,7 +105,12 @@ fn fill(ui: &AppWindow, args: &Args) {
         "explore" => (Page::Explore, Dialog::None),
         "installed" => (Page::Installed, Dialog::None),
         "updates" => (Page::Updates, Dialog::None),
-        "settings" => (Page::Settings, Dialog::None),
+        "settings" | "settings-prefs" | "settings-storage" | "settings-about" => {
+            let section = ["settings", "settings-prefs", "settings-storage", "settings-about"];
+            let section = section.iter().position(|s| *s == args.page).unwrap_or(0);
+            ui.global::<SettingsState>().set_section(section as i32);
+            (Page::Settings, Dialog::None)
+        }
         "detail" => (Page::Explore, Dialog::Detail),
         "plan" => (Page::Explore, Dialog::Plan),
         "waiting" => (Page::Explore, Dialog::Waiting),

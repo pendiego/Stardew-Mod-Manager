@@ -1,10 +1,12 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Hub } from "hub.slint";
-import { Body, Bubble, GameButton, Segmented, Field } from "widgets.slint";
+import { Title, Body, Bubble, RowFrame, GameButton, Segmented, Field, SideItem } from "widgets.slint";
 import { Tr } from "text.slint";
 
 export global SettingsState {
+    /// 0: game, 1: preferences, 2: storage, 3: about.
+    in-out property <int> section;
     in property <string> game-dir;
     in property <string> downloads-dir;
     in property <bool> show-adult;
@@ -27,153 +29,240 @@ export global SettingsState {
     callback clear-backups();
 }
 
-component Row inherits HorizontalLayout {
+/// One setting: what it is, what it does, and its buttons.
+component Card inherits RowFrame {
     in property <string> name;
     in property <string> value;
+    /// Words are too long to break only between them, as in a path.
+    in property <bool> path;
 
-    height: 48px;
-    spacing: 8px;
-    Body {
-        width: 160px;
-        text: root.name;
+    height: Math.max(88px, Theme.grid(content.preferred-height));
+    content := HorizontalLayout {
+        padding: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Title {
+                height: 28px;
+                text: root.name;
+                font-size: 20px;
+            }
+            if root.value != "": Body {
+                color: Theme.soft;
+                wrap: root.path ? char-wrap : word-wrap;
+                text: root.value;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                @children
+            }
+        }
     }
-    if root.value != "": Body {
-        horizontal-stretch: 1;
-        color: Theme.soft;
-        text: root.value;
+}
+
+component Section inherits VerticalLayout {
+    in property <string> name;
+
+    alignment: start;
+    spacing: 8px;
+    Title {
+        height: 40px;
+        text: root.name;
+        font-size: 32px;
     }
     @children
 }
 
-export component Settings inherits Rectangle {
-    property <length> main: root.width - 264px;
+component GameSection inherits Section {
+    name: @tr("Game");
+    Card {
+        name: @tr("Game folder");
+        value: SettingsState.game-dir;
+        path: true;
+        GameButton { text: @tr("Detect"); primary: false; clicked => { Hub.detect-game(); } }
+        GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
+    }
+    Card {
+        name: "SMAPI";
+        value: @tr("What makes mods run. {}", SettingsState.smapi-version == "" ? @tr("Not installed")
+            : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("{}, the latest", SettingsState.smapi-version)
+            : @tr("{} ({} is out)", SettingsState.smapi-version, SettingsState.smapi-latest));
+        GameButton {
+            text: Hub.smapi-progress > -2 ? Tr.play(true, Hub.smapi-progress)
+                : SettingsState.smapi-version == "" ? @tr("Install")
+                : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("Reinstall") : @tr("Update");
+            primary: SettingsState.smapi-version != SettingsState.smapi-latest;
+            enabled: Hub.smapi-progress == -2;
+            clicked => { Hub.install-smapi(); }
+        }
+    }
+    RowFrame {
+        height: 112px;
+        VerticalLayout {
+            padding: 20px;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            spacing: 4px;
+            Title {
+                height: 28px;
+                text: "Steam";
+                font-size: 20px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                options := Field {
+                    read-only: true;
+                    text: SettingsState.launch-options;
+                    placeholder: @tr("Launch options");
+                }
+                GameButton {
+                    property <bool> done;
+                    text: self.done ? @tr("Copied") : @tr("Copy");
+                    primary: false;
+                    clicked => {
+                        options.copy();
+                        self.done = true;
+                    }
+                    Timer {
+                        interval: 2s;
+                        running: parent.done;
+                        triggered => { parent.done = false; }
+                    }
+                }
+            }
+        }
+    }
+}
 
-    VerticalLayout {
+component PreferencesSection inherits Section {
+    name: @tr("Preferences");
+    Card {
+        name: @tr("Language");
+        Segmented {
+            options: ["Português", "English"];
+            // Translated to "pt" in Portuguese.
+            current: @tr("en") == "pt" ? 0 : 1;
+            selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
+        }
+    }
+    Card {
+        name: @tr("Adult mods");
+        value: @tr("Shows mods marked as adult on Nexus.");
+        Segmented {
+            options: [@tr("Hide"), @tr("Show")];
+            current: SettingsState.show-adult ? 1 : 0;
+            selected(i) => { SettingsState.set-adult(i == 1); }
+        }
+    }
+    Card {
+        name: @tr("Downloads");
+        value: @tr("Where I look for files downloaded from Nexus: {}", "\n" + SettingsState.downloads-dir);
+        GameButton { text: @tr("Choose…"); primary: false; clicked => { SettingsState.choose-downloads(); } }
+    }
+}
+
+component StorageSection inherits Section {
+    name: @tr("Storage");
+    Card {
+        name: @tr("Mod list");
+        value: @tr("{} mods, from {}", SettingsState.index-mods, Tr.age(SettingsState.index-hours));
+        GameButton {
+            text: @tr("Refresh");
+            primary: false;
+            enabled: !SettingsState.refreshing;
+            clicked => { SettingsState.refresh-index(); }
+        }
+    }
+    Card {
+        name: @tr("Cache");
+        value: @tr("Images and data I downloaded ({}). Safe to delete.", Tr.size(SettingsState.cache-size));
+        GameButton { text: @tr("Clear cache"); primary: false; clicked => { SettingsState.clear-cache(); } }
+    }
+    Card {
+        name: @tr("Old versions");
+        value: @tr("Copies used by Undo ({}).", Tr.size(SettingsState.backup-size));
+        GameButton {
+            text: @tr("Delete backups");
+            primary: false;
+            enabled: SettingsState.backup-size > 0;
+            clicked => { SettingsState.clear-backups(); }
+        }
+    }
+}
+
+component AboutSection inherits Section {
+    name: @tr("About");
+    Body {
+        text: "Stardew Mod Hub " + SettingsState.app-version;
+    }
+    Body {
+        wrap: word-wrap;
+        line-height-factor: 1.1;
+        text: @tr("Mod data: SMAPI compatibility list by Pathoschild (MIT) and Stardew Valley Wiki contributors (CC BY-NC-SA 3.0).")
+            + "\n\n" + @tr("The art comes from your own copy of the game.")
+            + "\n\n" + @tr("Not affiliated with ConcernedApe, SMAPI or Nexus Mods.");
+    }
+    HorizontalLayout {
+        alignment: start;
+        // Slint's licence asks for it.
+        AboutSlint {
+            width: 200px;
+            height: 112px;
+        }
+    }
+}
+
+export component Settings inherits Rectangle {
+    Bubble {
         x: 0px;
         y: 0px;
-        width: root.main;
-        alignment: start;
-        spacing: 8px;
+        width: 240px;
+        height: sections.preferred-height;
 
-        Row {
-            name: @tr("Game folder");
-            value: SettingsState.game-dir;
-            GameButton { text: @tr("Detect"); primary: false; clicked => { Hub.detect-game(); } }
-            GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
-        }
-        Row {
-            name: @tr("Downloads");
-            value: SettingsState.downloads-dir;
-            GameButton { text: @tr("Choose…"); primary: false; clicked => { SettingsState.choose-downloads(); } }
-        }
-        Row {
-            name: @tr("Language");
-            Rectangle { horizontal-stretch: 1; }
-            Segmented {
-                options: ["Português", "English"];
-                // Translated to "pt" in Portuguese.
-                current: @tr("en") == "pt" ? 0 : 1;
-                selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
-            }
-        }
-        Row {
-            name: @tr("Adult mods");
-            Rectangle { horizontal-stretch: 1; }
-            Segmented {
-                options: [@tr("Hide"), @tr("Show")];
-                current: SettingsState.show-adult ? 1 : 0;
-                selected(i) => { SettingsState.set-adult(i == 1); }
-            }
-        }
-        Row {
-            name: "SMAPI";
-            value: SettingsState.smapi-version == "" ? @tr("Not installed")
-                : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("{}, the latest", SettingsState.smapi-version)
-                : @tr("{} ({} is out)", SettingsState.smapi-version, SettingsState.smapi-latest);
-            GameButton {
-                text: Hub.smapi-progress > -2 ? Tr.play(true, Hub.smapi-progress)
-                    : SettingsState.smapi-version == "" ? @tr("Install")
-                    : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("Reinstall") : @tr("Update");
-                primary: SettingsState.smapi-version != SettingsState.smapi-latest;
-                enabled: Hub.smapi-progress == -2;
-                clicked => { Hub.install-smapi(); }
-            }
-        }
-        Row {
-            name: @tr("Launch options");
-            options := Field {
-                read-only: true;
-                text: SettingsState.launch-options;
-                placeholder: @tr("Launch options");
-            }
-            GameButton {
-                property <bool> done;
-                text: self.done ? @tr("Copied") : @tr("Copy");
-                primary: false;
-                clicked => {
-                    options.copy();
-                    self.done = true;
+        sections := VerticalLayout {
+            // One Tab stop; Up and Down move the choice and the focus with it.
+            property <bool> focus-follows;
+            property <[string]> names: [@tr("Game"), @tr("Preferences"), @tr("Storage"), @tr("About")];
+            padding: 16px;
+            spacing: 4px;
+            accessible-role: radio-group;
+            for name[i] in sections.names: SideItem {
+                text: name;
+                chosen: i == SettingsState.section;
+                changed chosen => {
+                    if self.chosen && sections.focus-follows {
+                        sections.focus-follows = false;
+                        self.focus();
+                    }
                 }
-                Timer {
-                    interval: 2s;
-                    running: parent.done;
-                    triggered => { parent.done = false; }
+                clicked => { SettingsState.section = i; }
+                key(event) => {
+                    if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                        if event.text == Key.UpArrow ? i > 0 : i < sections.names.length - 1 {
+                            sections.focus-follows = true;
+                            SettingsState.section = event.text == Key.UpArrow ? i - 1 : i + 1;
+                        }
+                        return accept;
+                    }
+                    reject
                 }
-            }
-        }
-        Row {
-            name: @tr("Mod list");
-            value: @tr("{} mods, from {}", SettingsState.index-mods, Tr.age(SettingsState.index-hours));
-            GameButton {
-                text: @tr("Refresh");
-                primary: false;
-                enabled: !SettingsState.refreshing;
-                clicked => { SettingsState.refresh-index(); }
-            }
-        }
-        Row {
-            name: @tr("Cache");
-            value: Tr.size(SettingsState.cache-size);
-            GameButton { text: @tr("Clear cache"); primary: false; clicked => { SettingsState.clear-cache(); } }
-        }
-        Row {
-            name: @tr("Old versions");
-            value: Tr.size(SettingsState.backup-size);
-            GameButton {
-                text: @tr("Delete backups");
-                primary: false;
-                enabled: SettingsState.backup-size > 0;
-                clicked => { SettingsState.clear-backups(); }
             }
         }
     }
 
-    Bubble {
-        x: root.main + 24px;
-        y: 0px;
-        width: 240px;
-        height: parent.height;
-
-        VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
-            Body {
-                text: "Stardew Mod Hub " + SettingsState.app-version;
-                wrap: word-wrap;
-            }
-            Body {
-                vertical-stretch: 1;
-                vertical-alignment: top;
-                wrap: word-wrap;
-                line-height-factor: 1.1;
-                text: @tr("Mod data: SMAPI compatibility list by Pathoschild (MIT) and Stardew Valley Wiki contributors (CC BY-NC-SA 3.0).")
-                    + "\n\n" + @tr("The art comes from your own copy of the game.")
-                    + "\n\n" + @tr("Not affiliated with ConcernedApe, SMAPI or Nexus Mods.");
-            }
-            AboutSlint {
-                height: 96px;
-            }
-        }
+    Rectangle {
+        x: 264px;
+        width: parent.width - self.x;
+        if SettingsState.section == 0: GameSection { }
+        if SettingsState.section == 1: PreferencesSection { }
+        if SettingsState.section == 2: StorageSection { }
+        if SettingsState.section == 3: AboutSection { }
     }
 }
 

@@ -549,3 +549,30 @@ msgstr "Outros"
 msgctxt "category"
 msgid "All"
 msgstr "Todas"
+
+msgid "Game"
+msgstr "Jogo"
+
+msgid "Preferences"
+msgstr "Preferências"
+
+msgid "Storage"
+msgstr "Armazenamento"
+
+msgid "About"
+msgstr "Sobre"
+
+msgid "What makes mods run. {}"
+msgstr "O que faz os mods rodarem. {}"
+
+msgid "Shows mods marked as adult on Nexus."
+msgstr "Mostra mods marcados como adultos no Nexus."
+
+msgid "Where I look for files downloaded from Nexus: {}"
+msgstr "Onde procuro os arquivos baixados do Nexus: {}"
+
+msgid "Images and data I downloaded ({}). Safe to delete."
+msgstr "Imagens e dados baixados ({}). Pode apagar."
+
+msgid "Copies used by Undo ({})."
+msgstr "Cópias usadas pelo Desfazer ({})."
