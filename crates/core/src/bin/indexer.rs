@@ -14,7 +14,7 @@ use std::{
 
 use hub_core::{
     Result as HubResult,
-    index::{Compat, Index, ModInfo, Release, SCHEMA, SmapiRelease, Unofficial},
+    index::{Compat, Index, ModInfo, Package, Release, SCHEMA, Unofficial},
     manifest::{self, Manifest},
     net,
     version::Version,
@@ -390,7 +390,7 @@ fn releases(assets: &[Asset], found: Vec<Vec<Manifest>>, mods: &[ModInfo]) -> Ve
     best.into_values().collect()
 }
 
-fn smapi(token: &str) -> AnyResult<SmapiRelease> {
+fn smapi(token: &str) -> AnyResult<Package> {
     #[derive(Deserialize)]
     struct Latest {
         tag_name: String,
@@ -408,7 +408,7 @@ fn smapi(token: &str) -> AnyResult<SmapiRelease> {
     let wanted = format!("SMAPI-{version}-installer.zip");
     let asset = latest.assets.into_iter().find(|a| a.name == wanted).ok_or_else(|| format!("no {wanted} in the SMAPI release"))?;
     let sha256 = asset.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")).ok_or("SMAPI asset has no digest")?.to_owned();
-    Ok(SmapiRelease { version, url: asset.browser_download_url, size: asset.size, sha256 })
+    Ok(Package { version, url: asset.browser_download_url, size: asset.size, sha256 })
 }
 
 /// Inclusive version ranges by lower-cased mod ID; a `None` end is unbounded.

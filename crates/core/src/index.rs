@@ -24,13 +24,14 @@ pub struct Index {
     pub schema: u32,
     /// Unix seconds.
     pub generated_at: u64,
-    pub smapi: SmapiRelease,
+    pub smapi: Package,
     pub mods: Vec<ModInfo>,
     pub releases: Vec<Release>,
 }
 
+/// A file to download: the SMAPI installer or a new build of this app.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct SmapiRelease {
+pub struct Package {
     pub version: String,
     pub url: String,
     pub size: u64,

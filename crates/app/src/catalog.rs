@@ -180,7 +180,7 @@ impl Catalog {
 
 #[cfg(test)]
 mod tests {
-    use hub_core::index::{ModInfo, Release, SCHEMA, SmapiRelease};
+    use hub_core::index::{ModInfo, Package, Release, SCHEMA};
 
     use super::*;
 
@@ -239,7 +239,7 @@ mod tests {
         Catalog::new(Index {
             schema: SCHEMA,
             generated_at: 0,
-            smapi: SmapiRelease::default(),
+            smapi: Package::default(),
             mods: vec![listed("broken", 3, Compat::Broken), listed("fine", 4, Compat::Ok)],
             releases: vec![
                 release("Alpha", "a", Some(1)),

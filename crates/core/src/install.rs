@@ -345,7 +345,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::{
-        index::{Compat, ModInfo, SCHEMA, SmapiRelease},
+        index::{Compat, ModInfo, Package, SCHEMA},
         mods::tests::{manifest, put},
     };
 
@@ -498,7 +498,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn index(releases: Vec<Release>, mods: Vec<ModInfo>) -> Index {
-        Index { schema: SCHEMA, generated_at: 0, smapi: SmapiRelease::default(), mods, releases }
+        Index { schema: SCHEMA, generated_at: 0, smapi: Package::default(), mods, releases }
     }
 
     #[test]

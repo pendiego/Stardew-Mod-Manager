@@ -10,6 +10,7 @@ pub mod net;
 pub mod nexus;
 pub mod smapi;
 pub mod steam;
+pub mod update;
 pub mod version;
 pub mod watch;
 pub mod xnb;

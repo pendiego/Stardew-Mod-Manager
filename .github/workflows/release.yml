@@ -1,0 +1,43 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - name: Check the tag against Cargo.toml
+        run: |
+          # A build older than its own tag would update itself forever.
+          id=$(cargo pkgid --manifest-path crates/app/Cargo.toml)
+          version=${id##*[#@]}
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml."
+            exit 1
+          fi
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p stardew-mod-hub
+      - name: Write latest.json
+        run: |
+          exe=target/release/stardew-mod-hub.exe
+          size=$(stat -c %s "$exe")
+          # From stdin, so no file name can add a backslash before the hash.
+          sha256=$(sha256sum < "$exe" | cut -d ' ' -f 1)
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/stardew-mod-hub.exe"
+          printf '{"version":"%s","url":"%s","size":%s,"sha256":"%s"}\n' \
+            "${GITHUB_REF_NAME#v}" "$url" "$size" "$sha256" > latest.json
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" target/release/stardew-mod-hub.exe latest.json --generate-notes

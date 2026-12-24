@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::{
     Error, Result, game,
-    index::{Index, Release, SmapiRelease},
+    index::{Index, Package, Release},
     install::{self, bad},
     mods::{self, BUNDLED, InstalledMod, Tx},
     net, version,
@@ -53,7 +53,7 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 }
 
 /// The official manual-install steps: the official installer needs a real console.
-pub fn install(game_dir: &Path, release: &SmapiRelease, progress: &dyn Fn(u64, u64)) -> Result<()> {
+pub fn install(game_dir: &Path, release: &Package, progress: &dyn Fn(u64, u64)) -> Result<()> {
     if !game::is_game_dir(game_dir) {
         return Err(Error::new("not_a_game_dir", game_dir.display().to_string()));
     }
