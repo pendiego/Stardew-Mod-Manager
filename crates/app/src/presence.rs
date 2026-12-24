@@ -80,9 +80,9 @@ fn set_activity(activity: &Activity, since: u64) -> Value {
 }
 
 fn exchange(pipe: &mut (impl Read + Write), kind: u32, message: &Value) -> io::Result<()> {
-    let message = message.to_string();
+    let body = message.to_string();
     // The pipe takes a message only in one write.
-    pipe.write_all(&[&kind.to_le_bytes()[..], &(message.len() as u32).to_le_bytes(), message.as_bytes()].concat())?;
+    pipe.write_all(&[&kind.to_le_bytes()[..], &(body.len() as u32).to_le_bytes(), body.as_bytes()].concat())?;
 
     let mut header = [0u32; 2];
     for value in &mut header {
@@ -90,14 +90,19 @@ fn exchange(pipe: &mut (impl Read + Write), kind: u32, message: &Value) -> io::R
         pipe.read_exact(&mut bytes)?;
         *value = u32::from_le_bytes(bytes);
     }
-    let [kind, len] = header;
+    let [answer_kind, len] = header;
     if len > MAX_SIZE {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let mut answer = vec![0; len as usize];
     pipe.read_exact(&mut answer)?;
     let answer: Value = serde_json::from_slice(&answer)?;
-    if kind != MESSAGE || answer["evt"] == "ERROR" {
+    let accepted = if kind == HANDSHAKE {
+        answer["cmd"] == "DISPATCH" && answer["evt"] == "READY"
+    } else {
+        answer["cmd"] == message["cmd"] && answer["nonce"] == message["nonce"] && answer["evt"] != "ERROR"
+    };
+    if answer_kind != MESSAGE || !accepted {
         return Err(io::Error::other(answer.to_string()));
     }
     Ok(())
@@ -129,24 +134,46 @@ mod tests {
         }
     }
 
-    fn frame(kind: u32, len: u32, body: &str) -> Vec<u8> {
-        [&kind.to_le_bytes()[..], &len.to_le_bytes(), body.as_bytes()].concat()
+    fn frame(kind: u32, body: &str) -> Vec<u8> {
+        [&kind.to_le_bytes()[..], &(body.len() as u32).to_le_bytes(), body.as_bytes()].concat()
     }
 
-    fn send(answer: Vec<u8>) -> (io::Result<()>, Vec<Vec<u8>>) {
+    fn send(kind: u32, message: &Value, answer: Vec<u8>) -> (bool, Vec<Vec<u8>>) {
         let mut discord = Discord { answers: io::Cursor::new(answer), writes: Vec::new() };
-        (exchange(&mut discord, MESSAGE, &json!({ "a": "é" })), discord.writes)
+        (exchange(&mut discord, kind, message).is_ok(), discord.writes)
+    }
+
+    const READY: &str = r#"{"cmd":"DISPATCH","evt":"READY","nonce":null}"#;
+    const SHOWN: &str = r#"{"cmd":"SET_ACTIVITY","evt":null,"nonce":"é"}"#;
+
+    #[test]
+    fn a_message_is_one_write_and_takes_only_its_own_answer() {
+        let message = json!({ "cmd": "SET_ACTIVITY", "nonce": "é" });
+        let (accepted, writes) = send(MESSAGE, &message, frame(MESSAGE, SHOWN));
+        assert!(accepted);
+        assert_eq!(writes, [frame(MESSAGE, &message.to_string())]);
+        for answer in [
+            READY,
+            "{}",
+            r#"{"cmd":"SET_ACTIVITY","evt":null,"nonce":"other"}"#,
+            r#"{"cmd":"SET_ACTIVITY","evt":"ERROR","nonce":"é"}"#,
+        ] {
+            assert!(!send(MESSAGE, &message, frame(MESSAGE, answer)).0, "{answer}");
+        }
+        let whole = frame(MESSAGE, SHOWN);
+        assert!(!send(MESSAGE, &message, whole[..whole.len() - 1].to_vec()).0, "truncated");
+        let too_large = [MESSAGE.to_le_bytes(), u32::MAX.to_le_bytes()].concat();
+        assert!(!send(MESSAGE, &message, too_large).0, "too large");
     }
 
     #[test]
-    fn a_message_is_one_write_and_waits_for_a_good_answer() {
-        let (result, writes) = send(frame(1, 12, r#"{"evt":null}"#));
-        assert!(result.is_ok());
-        assert_eq!(writes, [frame(1, 10, r#"{"a":"é"}"#)]);
-        assert!(send(frame(1, 15, r#"{"evt":"ERROR"}"#)).0.is_err());
-        assert!(send(frame(2, 13, r#"{"code":4000}"#)).0.is_err(), "Discord closed the pipe");
-        assert!(send(frame(1, 99, "{}")).0.is_err(), "truncated");
-        assert!(send(frame(1, u32::MAX, "{}")).0.is_err(), "too large");
+    fn only_ready_ends_the_handshake() {
+        let hello = json!({ "v": 1 });
+        assert!(send(HANDSHAKE, &hello, frame(MESSAGE, READY)).0);
+        for answer in [SHOWN, "{}"] {
+            assert!(!send(HANDSHAKE, &hello, frame(MESSAGE, answer)).0, "{answer}");
+        }
+        assert!(!send(HANDSHAKE, &hello, frame(2, READY)).0, "a frame that closes the pipe");
     }
 
     #[test]
