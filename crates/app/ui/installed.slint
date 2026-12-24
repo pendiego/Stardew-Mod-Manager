@@ -202,7 +202,7 @@ export component Installed inherits Rectangle {
         list := ListView {
             x: 0px;
             y: 64px;
-            width: parent.width - 44px;
+            width: parent.width - (bar.visible ? 44px : 0px);
             height: parent.height - self.y;
             vertical-scrollbar-policy: always-off;
             horizontal-scrollbar-policy: always-off;
@@ -238,7 +238,7 @@ export component Installed inherits Rectangle {
                 }
             }
         }
-        ScrollBar {
+        bar := ScrollBar {
             x: parent.width - self.width;
             y: list.y;
             height: list.height;
