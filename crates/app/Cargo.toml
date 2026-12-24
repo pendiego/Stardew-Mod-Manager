@@ -1,0 +1,19 @@
+[package]
+name = "stardew-mod-hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dirs = "6"
+hub-core = { path = "../core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+open = "5"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "accessibility"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+winresource = "0.1"
