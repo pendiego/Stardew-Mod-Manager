@@ -17,6 +17,7 @@ pub struct Manifest {
     pub author: String,
     pub version: String,
     pub description: String,
+    pub entry_dll: Option<String>,
     pub content_pack_for: Option<Dependency>,
     /// Declared dependencies; `content_pack_for` is included first as a required one.
     pub dependencies: Vec<Dependency>,
@@ -87,6 +88,7 @@ pub fn parse(bytes: &[u8]) -> Result<Manifest> {
         author: text(&map, "author").unwrap_or_default(),
         version: version(map.get("version")),
         description: text(&map, "description").unwrap_or_default(),
+        entry_dll: text(&map, "entrydll"),
         content_pack_for,
         dependencies,
         update_keys: map
@@ -107,9 +109,10 @@ mod tests {
 
     #[test]
     fn lenient_parsing() {
-        let src = "\u{feff}{\n // c\n \"name\": \"A\", \"UNIQUEID\": \"x.a\", \"Version\": {\"MajorVersion\":1,\"MinorVersion\":2},\n \"ContentPackFor\": {\"UniqueId\": \"Pathoschild.ContentPatcher\"},\n \"dependencies\": [{\"uniqueID\": \"x.b\", \"IsRequired\": false}, /* d */],\n}";
+        let src = "\u{feff}{\n // c\n \"name\": \"A\", \"UNIQUEID\": \"x.a\", \"Version\": {\"MajorVersion\":1,\"MinorVersion\":2},\n \"eNtRyDlL\": \"A.dll\",\n \"ContentPackFor\": {\"UniqueId\": \"Pathoschild.ContentPatcher\"},\n \"dependencies\": [{\"uniqueID\": \"x.b\", \"IsRequired\": false}, /* d */],\n}";
         let m = parse(src.as_bytes()).unwrap();
         assert_eq!((m.id.as_str(), m.name.as_str(), m.version.as_str()), ("x.a", "A", "1.2.0"));
+        assert_eq!(m.entry_dll.as_deref(), Some("A.dll"));
         assert_eq!(m.dependencies.len(), 2);
         assert!(m.dependencies[0].required && !m.dependencies[1].required);
         assert_eq!(parse(b"{\"Name\":\"x\"}").unwrap_err().code, "no_manifest");

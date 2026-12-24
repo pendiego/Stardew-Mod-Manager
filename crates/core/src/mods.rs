@@ -29,6 +29,7 @@ pub struct InstalledMod {
     pub name: String,
     pub author: String,
     pub version: String,
+    pub description: String,
     /// Relative to `Mods`.
     pub folder: PathBuf,
     pub enabled: bool,
@@ -88,6 +89,7 @@ fn blank(folder: &Path, disabled: bool) -> InstalledMod {
         name: folder.file_name().unwrap_or_default().to_string_lossy().trim_start_matches('.').to_owned(),
         author: String::new(),
         version: String::new(),
+        description: String::new(),
         folder: folder.to_owned(),
         enabled: !disabled,
         content_pack: false,
@@ -108,7 +110,8 @@ fn try_walk(dir: &Path, folder: &Path, disabled: bool, found: &mut Vec<Installed
                 entry.bundled = BUNDLED.iter().any(|b| b.eq_ignore_ascii_case(&m.id));
                 entry.content_pack = m.content_pack_for.is_some();
                 (entry.id, entry.name, entry.author, entry.version) = (m.id, m.name, m.author, m.version);
-                (entry.dependencies, entry.update_keys) = (m.dependencies, m.update_keys);
+                (entry.description, entry.dependencies, entry.update_keys) =
+                    (m.description, m.dependencies, m.update_keys);
             }
             Err(e) => entry.problem = Some(e.code),
         }
@@ -502,6 +505,13 @@ pub(crate) mod tests {
                 ("Old/Content".into(), true, Some("xnb_mod")),
             ]
         );
+    }
+
+    #[test]
+    fn scan_carries_the_description_in_any_key_casing() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "A/manifest.json", r#"{"UNIQUEID":"a","dEsCrIpTiOn":"Does A","eNtRyDlL":"A.dll"}"#);
+        assert_eq!(scan(dir.path()).unwrap()[0].description, "Does A");
     }
 
     #[test]
