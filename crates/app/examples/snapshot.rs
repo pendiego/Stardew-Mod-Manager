@@ -120,10 +120,19 @@ fn fill(ui: &AppWindow, args: &Args) {
         }
         "installed" => (Page::Installed, Dialog::None),
         "updates" => (Page::Updates, Dialog::None),
-        "settings" | "settings-prefs" | "settings-storage" | "settings-about" => {
-            let section = ["settings", "settings-prefs", "settings-storage", "settings-about"];
-            let section = section.iter().position(|s| *s == args.page).unwrap_or(0);
+        "settings" | "settings-prefs" | "settings-storage" | "settings-about" | "settings-about-downloading"
+        | "settings-about-ready" | "settings-about-failed" => {
+            let section = ["settings", "settings-prefs", "settings-storage"];
+            let section = section.iter().position(|s| *s == args.page).unwrap_or(3);
             ui.global::<SettingsState>().set_section(section as i32);
+            hub.set_update(match args.page.strip_prefix("settings-about-") {
+                Some("downloading") => AppUpdate::Downloading,
+                Some("ready") => AppUpdate::Ready,
+                Some("failed") => AppUpdate::Failed,
+                _ => AppUpdate::Idle,
+            });
+            hub.set_update_version("0.2.0".into());
+            hub.set_update_progress(42);
             (Page::Settings, Dialog::None)
         }
         "detail" | "detail-both" => (Page::Explore, Dialog::Detail),

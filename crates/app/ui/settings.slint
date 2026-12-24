@@ -1,7 +1,7 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { Hub, SteamStatus } from "hub.slint";
-import { Title, Body, Bubble, RowFrame, GameButton, Segmented, Field, SideItem } from "widgets.slint";
+import { Hub, SteamStatus, AppUpdate } from "hub.slint";
+import { Title, Body, Bubble, RowFrame, GameButton, Link, Segmented, Field, SideItem } from "widgets.slint";
 import { Tr } from "text.slint";
 
 export global SettingsState {
@@ -27,6 +27,7 @@ export global SettingsState {
     callback refresh-index();
     callback clear-cache();
     callback clear-backups();
+    callback open-link(url: string);
 }
 
 component Card inherits RowFrame {
@@ -208,20 +209,103 @@ component StorageSection inherits Section {
     }
 }
 
+component AppCard inherits RowFrame {
+    property <bool> downloading: Hub.update == AppUpdate.downloading;
+    property <bool> ready: Hub.update == AppUpdate.ready;
+
+    height: 128px;
+    HorizontalLayout {
+        padding: 20px;
+        padding-top: 16px;
+        padding-bottom: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 64px;
+                height: 64px;
+                source: @image-url("icon.png");
+                accessible-role: none;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Title {
+                height: 28px;
+                text: "Stardew Mod Hub";
+            }
+            Body {
+                color: Theme.soft;
+                text: @tr("Version {}", SettingsState.app-version);
+            }
+            if Hub.update != AppUpdate.idle: Body {
+                color: Hub.update == AppUpdate.failed ? Theme.danger : Theme.soft;
+                wrap: word-wrap;
+                text: Tr.app-update(Hub.update, Hub.update-version);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            GameButton {
+                // Fits the longest of its texts.
+                width: 256px;
+                text: root.downloading ? "\{Hub.update-progress}%"
+                    : root.ready ? @tr("Restart now") : @tr("Check for updates");
+                primary: root.downloading || root.ready;
+                filled: root.downloading ? Hub.update-progress : -1;
+                enabled: root.ready ? !Hub.steam-busy : Hub.update != AppUpdate.checking && !root.downloading;
+                clicked => {
+                    if root.ready {
+                        Hub.restart();
+                    } else {
+                        Hub.check-app-update();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component AboutSection inherits Section {
     name: @tr("About");
-    Body {
-        text: "Stardew Mod Hub " + SettingsState.app-version;
-    }
-    Body {
-        wrap: word-wrap;
-        line-height-factor: 1.1;
-        text: @tr("Mod data: SMAPI compatibility list by Pathoschild (MIT) and Stardew Valley Wiki contributors (CC BY-NC-SA 3.0).")
-            + "\n\n" + @tr("The art comes from your own copy of the game.")
-            + "\n\n" + @tr("Not affiliated with ConcernedApe, SMAPI or Nexus Mods.");
+    AppCard { }
+    RowFrame {
+        height: 160px;
+        VerticalLayout {
+            padding: 20px;
+            padding-top: 16px;
+            padding-bottom: 16px;
+            Title {
+                height: 32px;
+                text: @tr("Made with");
+                font-size: Theme.size-body;
+            }
+            for credit in [
+                { text: "SMAPI compatibility list, Pathoschild (MIT)", url: "https://github.com/Pathoschild/SmapiCompatibilityList" },
+                { text: "Stardew Valley Wiki (CC BY-NC-SA 3.0)", url: "https://stardewvalleywiki.com/Modding:Mod_compatibility" },
+                { text: "Pixelify Sans, Jersey 20 (OFL 1.1)", url: "https://github.com/eifetx/Pixelify-Sans" },
+            ]: Link {
+                text: credit.text;
+                clicked => { SettingsState.open-link(credit.url); }
+            }
+        }
     }
     HorizontalLayout {
-        alignment: start;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            Body {
+                wrap: word-wrap;
+                text: @tr("The art comes from your own copy of the game.");
+            }
+            Body {
+                wrap: word-wrap;
+                text: @tr("Not affiliated with ConcernedApe, SMAPI or Nexus Mods.");
+            }
+        }
         // Slint's licence asks for it.
         AboutSlint {
             width: 200px;

@@ -280,6 +280,22 @@ export component CloseButton inherits Control {
     }
 }
 
+/// Opens a web page.
+export component Link inherits Control {
+    in property <string> text;
+
+    height: 32px;
+    bare: true;
+    label: root.text;
+
+    Body {
+        x: 8px;
+        width: parent.width - 16px;
+        color: Theme.soft;
+        text: root.text + "  >";
+    }
+}
+
 /// The one button of a mod: says what a click does, or what is going on.
 export component ActionButton inherits GameButton {
     in property <InstallState> state;

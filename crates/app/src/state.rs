@@ -605,6 +605,7 @@ fn connect(ui: &AppWindow, state: &State) {
         })
     });
     settings.on_refresh_index(|| act(|s| s.refresh_index(true)));
+    settings.on_open_link(|url| act(|s| s.try_open(url.as_str())));
     settings.on_clear_cache(|| {
         with(|s| {
             let cache = s.dirs.cache.clone();
