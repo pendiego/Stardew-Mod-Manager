@@ -81,7 +81,39 @@ fn thumb(scale: f32, tint: [u8; 3]) -> Image {
     Image::from_rgba8(buffer)
 }
 
-fn rows(scale: f32) -> ModelRc<ModRow> {
+/// A piece of the free art on a field. The README shows these pages, so no mod's own picture.
+fn scene(scale: f32, piece: &str, sky: [u8; 3]) -> Image {
+    let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/");
+    let art = image::open(format!("{ui}{piece}.png")).unwrap().into_rgba8();
+    let density = if piece == "icon" { 16 } else { 12 };
+    let (cols, rows) = (art.width() / density, art.height() / density);
+    let (left, top) = ((28 - cols) / 2, 17 - rows);
+    let (w, h) = ((112. * scale).round() as u32, (72. * scale).round() as u32);
+    let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(w, h);
+    for (i, pixel) in buffer.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i as u32 % w * 28 / w, i as u32 / w * 18 / h);
+        let drawn = (x.wrapping_sub(left) < cols && y.wrapping_sub(top) < rows)
+            .then(|| art.get_pixel((x - left) * density + density / 2, (y - top) * density + density / 2).0)
+            .filter(|color| color[3] > 127);
+        let [r, g, b] = match (drawn, y) {
+            (Some([r, g, b, _]), _) => [r, g, b],
+            (None, 0..13) => sky,
+            (None, 13) => [0xa5, 0xc9, 0x4d],
+            (None, _) => [0x7d, 0xa8, 0x3a],
+        };
+        *pixel = Rgba8Pixel { r, g, b, a: 255 };
+    }
+    Image::from_rgba8(buffer)
+}
+
+fn rows(args: &Args) -> ModelRc<ModRow> {
+    let scenes = [
+        ("art/settings", [0x8f, 0xd3, 0xe8]),
+        ("icon", [0xf7, 0xc6, 0x8a]),
+        ("art/search", [0xc3, 0xb1, 0xe1]),
+        ("art/backpack", [0x8f, 0xd3, 0xe8]),
+        ("art/mail", [0xf4, 0xb6, 0xc2]),
+    ];
     let sample = [
         ("Content Patcher", "Loads content packs that change the game's data, images, and maps without replacing the original files.", "Pathoschild", 25_400_000, "Modding Tools", InstallState::Nexus),
         ("Farm Type Manager (FTM)", "Farm Type Manager (FTM) is a framework that lets other mods spawn objects, forage and monsters.", "Esca-MMC", 11_500_000, "Modding Tools", InstallState::Installed),
@@ -101,7 +133,11 @@ fn rows(scale: f32) -> ModelRc<ModRow> {
         downloads,
         category: category.into(),
         both: matches!(i, 1 | 2 | 6),
-        thumb: if i % 3 == 2 { Image::default() } else { thumb(scale, [90, 60 + 20 * i as u8, 140]) },
+        thumb: match (args.game_art, i % 3) {
+            (false, _) => scene(args.scale, scenes[i % 5].0, scenes[i % 5].1),
+            (true, 2) => Image::default(),
+            (true, _) => thumb(args.scale, [90, 60 + 20 * i as u8, 140]),
+        },
         state,
         progress: 42,
     });
@@ -198,11 +234,11 @@ fn fill(ui: &AppWindow, args: &Args) {
     hub.set_dialog(dialog);
     let pending = args.page.starts_with("steam") || args.page == "settings";
     hub.set_steam(if pending { SteamStatus::Pending } else { SteamStatus::Done });
-    ui.global::<ExploreState>().set_rows(rows(args.scale));
+    ui.global::<ExploreState>().set_rows(rows(args));
 
-    let installed = |name: &str, content_pack, enabled, problem: &str, missing: &str| InstalledRow {
+    let installed = |name: &str, author: &str, content_pack, enabled, problem: &str, missing: &str| InstalledRow {
         name: name.into(),
-        author: "Pathoschild".into(),
+        author: author.into(),
         version: "2.9.1".into(),
         content_pack,
         enabled,
@@ -212,12 +248,12 @@ fn fill(ui: &AppWindow, args: &Args) {
     };
     let state = ui.global::<InstalledState>();
     state.set_rows(model([
-        installed("Font Smasher", false, true, "missing", "Content Patcher, Generic Mod Config Menu"),
-        installed("Machine Control Panel", false, true, "", ""),
-        installed("Seasonal Outfits with a very long name indeed", true, false, "", ""),
-        installed("Old portraits", false, true, "xnb_mod", ""),
-        installed("StardewUI", false, true, "", ""),
-        installed("Tractor Mod", false, true, "", ""),
+        installed("Font Smasher", "ichortower", false, true, "missing", "Content Patcher, Generic Mod Config Menu"),
+        installed("Machine Control Panel", "mushymato", false, true, "", ""),
+        installed("Seasonal Outfits - Slightly Cuter Aesthetic", "Poltergeister", true, false, "", ""),
+        installed("Old portraits", "", false, true, "xnb_mod", ""),
+        installed("StardewUI", "focustense", false, true, "", ""),
+        installed("Tractor Mod", "Pathoschild", false, true, "", ""),
     ]));
     state.set_total(6);
     state.set_active(4);

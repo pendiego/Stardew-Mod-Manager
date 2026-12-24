@@ -1,34 +1,108 @@
-# Stardew Mod Manager
+<p align="center">
+  <img src="crates/app/ui/icon.png" width="128" alt="">
+</p>
 
-A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest: the app installs the file once it is in your Downloads folder, or when you drop it on the window. It can also make Steam's Play button open the game with mods.
+<h1 align="center">Stardew Mod Manager</h1>
 
-Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
+<p align="center">
+  Find, install and update Stardew Valley mods in an app that looks like the game.
+</p>
 
-While the app is open, your Discord profile shows what you are doing in it and how many mods are on. Settings > Preferences turns that off.
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-833604" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Rust%20%2B%20Slint-fa9305" alt="Made with Rust and Slint">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2f5d12" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <img src="docs/explore.png" width="820" alt="The Explore page: categories on the left and a list of mods, each with a button to install it">
+</p>
+
+> [!NOTE]
+> There is no release yet. To try the app, [build it](#build).
+
+## What it does
+
+- **Installs in one click** the mods that have a GitHub release, along with the mods they need.
+- **Helps with Nexus Mods.** It opens the mod's page and installs the file as soon as it reaches your Downloads folder. You can also drop zip, 7z and rar files on the window.
+- **Updates your mods and SMAPI.** An update keeps the mod's settings, and you can undo it.
+- **Turns mods off without deleting them**, and shows what is wrong with the others, such as a missing mod or an old XNB mod.
+- **Sets up the game.** It finds your copy, installs SMAPI and makes Steam's Play button open the game with mods.
+- **Speaks English and Portuguese.**
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/installed.png" alt="The Installed page: one mod misses two others and has a button to install them"></td>
+    <td width="50%"><img src="docs/drop.png" alt="A file held over the window, with the notice: Drop it here and I'll install it"></td>
+  </tr>
+  <tr>
+    <td align="center">See what is missing and install it</td>
+    <td align="center">Drop a file you downloaded</td>
+  </tr>
+</table>
+
+The pictures show sample data and the free art. With Stardew Valley installed, the app takes its art and sounds from your own copy.
+
+## First steps
+
+1. Open the app and pick your copy of Stardew Valley. It must be version 1.6.14 or newer.
+2. Let the app install SMAPI, which loads the mods.
+3. Find a mod in **Explore**:
+   - **Install** downloads and installs it.
+   - **On Nexus** opens its page. Log in, click **Manual download**, then **Slow download**.
+4. Click **Play**.
+
+## What it sends and keeps
+
+The app has no account and no analytics.
+
+| Where | What for |
+|---|---|
+| Nexus Mods | Searches, mod pages and pictures |
+| GitHub | Mods, SMAPI, the list of mods and new versions of the app |
+| smapi.io | Finding updates. It gets the IDs, versions and update keys of your mods, and your SMAPI and game versions |
+| Discord, on your PC | Your profile shows what you are doing in the app and how many mods are on. **Settings > Preferences** turns this off |
+
+| Folder | What is in it |
+|---|---|
+| `%APPDATA%\StardewModManager` | Settings |
+| `%LOCALAPPDATA%\StardewModManager` | Cache |
+| `Mods\.stardew-mod-manager`, in the game's folder | Backups of updated and removed mods |
 
 ## Build
+
+You need [Rust](https://rustup.rs) and the C++ tools from [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/).
 
 ```
 cargo run --release -p stardew-mod-manager
 ```
 
-The interface has its rules in [DESIGN.md](DESIGN.md).
+## Development
 
-To publish a release, change `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, commit, then push a `v<version>` tag.
+Run `cargo test --workspace` before a commit. The interface has its rules in [DESIGN.md](DESIGN.md).
 
-## Mod index
+**README pictures.** When a change shows in the app, update this file and render its pictures again. `<page>` is `explore`, `installed` or `drop`:
 
-`index/index.json` is built from the SMAPI compatibility list and GitHub releases:
+```
+cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --free-art --size 1024x700 --scale 1.5
+```
+
+**Mod index.** `index/index.json` is built from the SMAPI compatibility list and GitHub releases:
 
 ```
 GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- --out index/index.json
 ```
 
+**Release.** Change `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, commit, then push a `v<version>` tag.
+
 ## Credits and licences
 
+- [SMAPI](https://smapi.io) by Pathoschild loads the mods. The app downloads it from its own releases, and reads the versions it refuses to load from [its metadata](https://github.com/Pathoschild/SMAPI/blob/HEAD/src/SMAPI.Web/wwwroot/SMAPI.metadata.json).
 - Mod compatibility data: the [SMAPI compatibility list](https://github.com/Pathoschild/SmapiCompatibilityList) by Pathoschild ([MIT](https://github.com/Pathoschild/SmapiCompatibilityList/blob/HEAD/LICENSE)) and the [Stardew Valley Wiki](https://stardewvalleywiki.com/Modding:Mod_compatibility) contributors ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)).
-- Versions SMAPI refuses to load come from [SMAPI's metadata](https://github.com/Pathoschild/SMAPI/blob/HEAD/src/SMAPI.Web/wwwroot/SMAPI.metadata.json) by Pathoschild.
+- Art: [Honeyfield](https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield) by Lowbit Lab Pixel (CC0 1.0). No game assets are included.
 - Fonts: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Jersey 20](https://github.com/scfried/soft-type-jersey) (OFL 1.1).
-- Art: [Honeyfield](https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield) by Lowbit Lab Pixel (CC0 1.0). No game assets are included. With the game installed, the app reads its textures and sounds from your own copy.
+- Interface: [Slint](https://slint.dev).
 
 The code is under the [MIT licence](LICENSE).
+
+Stardew Valley belongs to ConcernedApe. This is a fan project, not affiliated with ConcernedApe, SMAPI or Nexus Mods.
