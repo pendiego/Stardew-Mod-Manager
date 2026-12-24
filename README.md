@@ -1,0 +1,26 @@
+# Stardew Mod Hub
+
+A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest.
+
+Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
+
+## Build
+
+```
+cargo run --release -p stardew-mod-hub
+```
+
+## Mod index
+
+`index/index.json` is built from the SMAPI compatibility list and GitHub releases:
+
+```
+GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- --out index/index.json
+```
+
+## Credits and licences
+
+- Mod compatibility data: the [SMAPI compatibility list](https://github.com/Pathoschild/SmapiCompatibilityList) by Pathoschild ([MIT](https://github.com/Pathoschild/SmapiCompatibilityList/blob/HEAD/LICENSE)) and the [Stardew Valley Wiki](https://stardewvalleywiki.com/Modding:Mod_compatibility) contributors ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)).
+- No game assets are included. The app reads textures from your own copy of the game.
+
+The code is under the [MIT licence](LICENSE).

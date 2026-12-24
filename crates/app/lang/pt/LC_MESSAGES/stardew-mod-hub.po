@@ -1,0 +1,181 @@
+msgid ""
+msgstr ""
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Queued"
+msgstr "Na fila"
+
+msgid "Waiting…"
+msgstr "Esperando…"
+
+msgid "Update"
+msgstr "Atualizar"
+
+msgid "Enable"
+msgstr "Ativar"
+
+msgid "Installed"
+msgstr "Instalado"
+
+msgid "Incompatible"
+msgstr "Incompatível"
+
+msgid "Install"
+msgstr "Instalar"
+
+msgid "On Nexus"
+msgstr "No Nexus"
+
+msgid "{}M downloads"
+msgstr "{} mi downloads"
+
+msgid "{}K downloads"
+msgstr "{} mil downloads"
+
+msgid "{} downloads"
+msgstr "{} downloads"
+
+msgid "All categories"
+msgstr "Todas as categorias"
+
+msgid "Gameplay Mechanics"
+msgstr "Jogabilidade"
+
+msgid "Characters"
+msgstr "Personagens"
+
+msgid "Portraits"
+msgstr "Retratos"
+
+msgid "Visuals and Graphics"
+msgstr "Visual e gráficos"
+
+msgid "Items"
+msgstr "Itens"
+
+msgid "Dialogue"
+msgstr "Diálogos"
+
+msgid "Miscellaneous"
+msgstr "Diversos"
+
+msgid "Livestock and Animals"
+msgstr "Animais da fazenda"
+
+msgid "Furniture"
+msgstr "Móveis"
+
+msgid "User Interface"
+msgstr "Interface"
+
+msgid "Maps"
+msgstr "Mapas"
+
+msgid "New Characters"
+msgstr "Novos personagens"
+
+msgid "Clothing"
+msgstr "Roupas"
+
+msgid "Buildings"
+msgstr "Construções"
+
+msgid "Crafting"
+msgstr "Fabricação"
+
+msgid "Crops"
+msgstr "Plantações"
+
+msgid "Expansions"
+msgstr "Expansões"
+
+msgid "Pets / Horses"
+msgstr "Pets e cavalos"
+
+msgid "Events"
+msgstr "Eventos"
+
+msgid "Modding Tools"
+msgstr "Ferramentas"
+
+msgid "Cheats"
+msgstr "Trapaças"
+
+msgid "Player"
+msgstr "Jogador"
+
+msgid "Fishing"
+msgstr "Pesca"
+
+msgid "Audio"
+msgstr "Áudio"
+
+msgid "Locations"
+msgstr "Locais"
+
+msgid "Interiors"
+msgstr "Interiores"
+
+msgid "Everything here installs in one click, straight from the author's GitHub."
+msgstr "Tudo aqui instala com um clique, direto do GitHub do autor."
+
+msgid "This is all of Nexus. Some mods need one more click on their page."
+msgstr "Aqui está o Nexus inteiro. Alguns mods pedem mais um clique na página deles."
+
+msgid "Search mods"
+msgstr "Buscar mods"
+
+msgid "1 click"
+msgstr "1 clique"
+
+msgid "All"
+msgstr "Todos"
+
+msgid "1 click (GitHub)"
+msgstr "1 clique (GitHub)"
+
+msgid "All (Nexus)"
+msgstr "Todos (Nexus)"
+
+msgid "Sort by"
+msgstr "Ordenar por"
+
+msgid "Most downloaded"
+msgstr "Mais baixados"
+
+msgid "Recently updated"
+msgstr "Atualizados há pouco"
+
+msgid "Newest"
+msgstr "Mais novos"
+
+msgid "Most endorsed"
+msgstr "Mais recomendados"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Explore"
+msgstr "Explorar"
+
+msgctxt "tab"
+msgid "Installed"
+msgstr "Instalados"
+
+msgid "Updates ({})"
+msgstr "Atualizações ({})"
+
+msgid "Updates"
+msgstr "Atualizações"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Play"
+msgstr "Jogar"
+
+msgid "Install SMAPI"
+msgstr "Instalar SMAPI"

@@ -1,0 +1,574 @@
+import { Theme, Art, Frame } from "theme.slint";
+
+export component Title inherits Text {
+    color: Theme.ink;
+    font-family: Theme.title-font;
+    font-weight: 700;
+    font-size: 24px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Body inherits Text {
+    color: Theme.ink;
+    font-family: Theme.body-font;
+    font-size: 20px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+/// Unscaled art drawn at `k` logical pixels per art pixel, rounded down to whole physical pixels.
+export component Sprite inherits Image {
+    in property <int> k: 3;
+    property <length> unit: Math.max(1, Math.floor(k * (1px / 1phx))) * 1phx;
+    width: self.source.width / Art.density * unit;
+    height: self.source.height / Art.density * unit;
+    image-fit: fill;
+    image-rendering: pixelated;
+    accessible-role: none;
+}
+
+/// A `Sprite` centred in its box on a whole physical pixel. Takes no room without art.
+export component Icon inherits Rectangle {
+    in property <image> source;
+    in property <int> k: 3;
+    preferred-width: Art.loaded ? Theme.grid(sprite.width) : 0px;
+    preferred-height: Art.loaded ? Theme.grid(sprite.height) : 0px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    pure function centre(origin: length, room: length) -> length {
+        return Math.round((origin + room / 2) / 1phx) * 1phx - origin;
+    }
+
+    sprite := Sprite {
+        x: root.centre(root.absolute-position.x, root.width - self.width);
+        y: root.centre(root.absolute-position.y, root.height - self.height);
+        source: root.source;
+        k: root.k;
+        visible: Art.loaded;
+    }
+}
+
+/// One of the nine parts: `h` and `v` are 0 to 2 from the left and the top,
+/// `across` and `down` the size of the whole.
+component Slice inherits Image {
+    in property <Frame> art;
+    in property <length> unit;
+    in property <length> across;
+    in property <length> down;
+    in property <int> h;
+    in property <int> v;
+    property <length> left: root.art.left * root.unit;
+    property <length> right: root.art.right * root.unit;
+    property <length> top: root.art.top * root.unit;
+    property <length> bottom: root.art.bottom * root.unit;
+
+    x: root.h == 0 ? 0px : root.h == 1 ? root.left : root.across - root.right;
+    y: root.v == 0 ? 0px : root.v == 1 ? root.top : root.down - root.bottom;
+    width: root.h == 0 ? root.left : root.h == 1 ? root.across - root.left - root.right : root.right;
+    height: root.v == 0 ? root.top : root.v == 1 ? root.down - root.top - root.bottom : root.bottom;
+    source: root.art.image;
+    source-clip-x: root.h == 0 ? 0 : root.h == 1 ? root.art.left * Art.density : self.source.width - root.art.right * Art.density;
+    source-clip-y: root.v == 0 ? 0 : root.v == 1 ? root.art.top * Art.density : self.source.height - root.art.bottom * Art.density;
+    source-clip-width: root.h == 0 ? root.art.left * Art.density : root.h == 1 ? self.source.width - (root.art.left + root.art.right) * Art.density : root.art.right * Art.density;
+    source-clip-height: root.v == 0 ? root.art.top * Art.density : root.v == 1 ? self.source.height - (root.art.top + root.art.bottom) * Art.density : root.art.bottom * Art.density;
+    image-fit: fill;
+    image-rendering: pixelated;
+    accessible-role: none;
+}
+
+/// Not Slint's own nine-slice: that one ties the image's density to logical pixels,
+/// which gives uneven art pixels at 125, 150 and 175% (see DENSITY in src/art.rs).
+component NineSlice inherits Rectangle {
+    in property <Frame> art;
+    property <length> unit: Math.max(1, Math.round(4px / 1phx)) * 1phx;
+
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 0; v: 0; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 1; v: 0; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 2; v: 0; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 0; v: 1; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 1; v: 1; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 2; v: 1; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 0; v: 2; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 1; v: 2; }
+    Slice { art: root.art; unit: root.unit; across: root.width; down: root.height; h: 2; v: 2; }
+}
+
+/// Nine-slice background, or a bordered rectangle without art.
+component Skin inherits Rectangle {
+    in property <Frame> art;
+    in property <brush> plain: Theme.parchment;
+    /// Draws no frame at all.
+    in property <bool> bare;
+
+    if !root.bare && Art.loaded: NineSlice {
+        art: root.art;
+    }
+    if !root.bare && !Art.loaded: Rectangle {
+        border-width: 4px;
+        border-color: Theme.soft;
+        background: root.plain;
+    }
+    @children
+}
+
+/// Outer window panel, portrait box and dialogs. The border is 24px.
+export component Panel inherits Skin {
+    art: Art.frame;
+}
+
+/// List row. The border is 20px.
+export component RowFrame inherits Skin {
+    art: Art.row;
+}
+
+/// Speech, menus. The border is 16px.
+export component Bubble inherits Skin {
+    art: Art.bubble;
+}
+
+/// Everything clickable: mouse, keyboard focus, hover, pressed and disabled looks, accessibility.
+/// Children are drawn over the hover look, and controls among them get their own clicks.
+export component Control inherits Skin {
+    in property <string> label;
+    in property <bool> enabled: true;
+    /// False leaves it out of Tab navigation, for lists that move with the arrow keys.
+    in property <bool> tab-stop: true;
+    /// Distance from the edges to the focus outline; negative is outside.
+    in property <length> outline-inset: -4px;
+    out property <bool> has-focus <=> scope.has-focus;
+    callback clicked();
+    callback focus-gained();
+    /// Keys other than Enter and Space.
+    callback key(event: KeyEvent) -> EventResult;
+
+    function activate() {
+        if root.enabled {
+            root.clicked();
+        }
+    }
+
+    key(event) => { reject }
+
+    forward-focus: scope;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.activate(); }
+
+    // The outline is for keyboard users, so a click does not take the focus.
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-on-tab-navigation: root.tab-stop;
+        focus-gained => { root.focus-gained(); }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                root.activate();
+                return accept;
+            }
+            return root.key(event);
+        }
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+    }
+
+    if area.has-hover: Rectangle {
+        x: 4px;
+        y: 4px;
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        background: area.pressed ? Theme.ink.with-alpha(0.15) : Theme.light.with-alpha(0.2);
+    }
+
+    @children
+
+    if scope.has-focus: Rectangle {
+        x: root.outline-inset;
+        y: root.outline-inset;
+        width: parent.width - 2 * root.outline-inset;
+        height: parent.height - 2 * root.outline-inset;
+        border-width: 4px;
+        border-color: Theme.ink;
+    }
+}
+
+export component GameButton inherits Control {
+    in property <string> text;
+    in property <image> icon;
+    in property <int> icon-k: 2;
+    /// Orange for the main action, parchment otherwise.
+    in property <bool> primary: true;
+
+    art: root.primary ? Art.button : Art.bubble;
+    plain: root.primary ? Theme.button : Theme.parchment;
+    label: root.text;
+    height: 48px;
+    min-width: Theme.grid(content.min-width);
+    preferred-width: Theme.grid(content.preferred-width);
+    horizontal-stretch: 0;
+
+    content := HorizontalLayout {
+        alignment: center;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+
+        if Art.loaded && root.icon.width > 0: Icon {
+            source: root.icon;
+            k: root.icon-k;
+        }
+        Title {
+            text: root.text;
+            font-size: 20px;
+            overflow: clip;
+        }
+    }
+}
+
+/// Joined buttons of which one is selected.
+export component Segmented inherits HorizontalLayout {
+    in property <[string]> options;
+    in-out property <int> current;
+    callback selected(index: int);
+
+    spacing: 4px;
+    accessible-role: radio-group;
+
+    for option[i] in root.options: GameButton {
+        text: option;
+        primary: i == root.current;
+        accessible-role: radio-button;
+        accessible-checkable: true;
+        accessible-checked: i == root.current;
+        clicked => {
+            root.current = i;
+            root.selected(i);
+        }
+    }
+}
+
+/// Button that opens a menu. Up and Down change the choice while it is closed.
+export component Select inherits GameButton {
+    in property <string> name;
+    in property <[string]> options;
+    in-out property <int> current;
+    callback selected(index: int);
+
+    text: root.options[root.current];
+    primary: false;
+    label: root.name;
+    accessible-role: combobox;
+    accessible-value: self.text;
+    accessible-expandable: true;
+
+    function choose(index: int) {
+        if index >= 0 && index < root.options.length && index != root.current {
+            root.current = index;
+            root.selected(index);
+        }
+    }
+
+    clicked => { menu.show(); }
+    key(event) => {
+        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+            root.choose(root.current + (event.text == Key.UpArrow ? -1 : 1));
+            return accept;
+        }
+        reject
+    }
+
+    menu := PopupWindow {
+        // Right-aligned when wider than the button, so it stays in the window.
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: Math.max(root.width, Theme.grid(items.preferred-width));
+        height: root.options.length * 36px + 32px;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+
+        Bubble { }
+        keys := FocusScope {
+            property <int> hot: root.current;
+            init => { self.focus(); }
+            key-pressed(event) => {
+                if event.text == Key.UpArrow {
+                    self.hot = Math.max(0, self.hot - 1);
+                } else if event.text == Key.DownArrow {
+                    self.hot = Math.min(root.options.length - 1, self.hot + 1);
+                } else if event.text == Key.Return || event.text == Key.Space {
+                    root.choose(self.hot);
+                    menu.close();
+                } else if event.text == Key.Escape {
+                    menu.close();
+                } else {
+                    return reject;
+                }
+                accept
+            }
+
+            items := VerticalLayout {
+                padding: 16px;
+                for option[i] in root.options: Rectangle {
+                    height: 36px;
+                    background: i == keys.hot ? Theme.slot : transparent;
+                    accessible-role: list-item;
+                    accessible-label: option;
+                    accessible-action-default => { item-area.clicked(); }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Body { text: option; }
+                    }
+                    item-area := TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if self.has-hover {
+                                keys.hot = i;
+                            }
+                        }
+                        clicked => {
+                            root.choose(i);
+                            menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Place it 64px high with its lower part under the panel it belongs to.
+export component Tab inherits Control {
+    in property <string> text;
+    in property <image> icon;
+    in property <int> icon-k: 3;
+    in property <bool> selected;
+    /// Leaves the icon out, for narrow windows.
+    in property <bool> compact;
+
+    art: Art.tab;
+    plain: root.selected ? Theme.parchment : Theme.slot;
+    label: root.text;
+    height: 64px;
+    preferred-width: Theme.grid(content.preferred-width);
+    min-width: Theme.grid(content.min-width);
+    accessible-role: tab;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+
+    content := HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 24px;
+        padding-top: 8px;
+        spacing: 8px;
+        if Art.loaded && !root.compact: Icon {
+            source: root.icon;
+            k: root.icon-k;
+        }
+        Title {
+            text: root.text;
+            font-size: 20px;
+            overflow: clip;
+        }
+    }
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <image> icon;
+    callback edited(text: string);
+    callback accepted(text: string);
+
+    height: 48px;
+    horizontal-stretch: 1;
+    forward-focus: input;
+
+    Skin {
+        art: Art.field;
+        plain: Theme.light;
+    }
+
+    if input.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-width: 4px;
+        border-color: Theme.ink;
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 8px;
+        if Art.loaded && root.icon.width > 0: Icon {
+            source: root.icon;
+            k: 2;
+        }
+        Rectangle {
+            clip: true;
+            if input.text == "" && input.preedit-text == "": Body {
+                x: 0px;
+                width: 100%;
+                text: root.placeholder;
+                color: Theme.soft;
+                accessible-role: none;
+            }
+            input := TextInput {
+                property <length> cursor-x;
+                x: Math.min(0px, Math.max(parent.width - self.width, parent.width - 4px - self.cursor-x));
+                width: Math.max(parent.width, self.preferred-width + 4px);
+                height: 100%;
+                color: Theme.ink;
+                font-family: Theme.body-font;
+                font-size: 20px;
+                vertical-alignment: center;
+                single-line: true;
+                text-cursor-width: 4px;
+                selection-background-color: Theme.soft;
+                selection-foreground-color: Theme.light;
+                cursor-position-changed(position) => { self.cursor-x = position.x; }
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+                accessible-role: text-input;
+                accessible-label: root.placeholder;
+                accessible-placeholder-text: root.placeholder;
+            }
+        }
+    }
+}
+
+component Arrow inherits TouchArea {
+    in property <image> source;
+    width: 36px;
+    height: 36px;
+    Icon {
+        width: 100%;
+        height: 100%;
+        source: root.source;
+        opacity: root.pressed ? 0.7 : 1;
+    }
+}
+
+/// Scrollbar for a `ListView` or `Flickable`: bind `offset <=> list.content-y`.
+/// Not a tab stop, because lists scroll as the focus moves through them.
+export component ScrollBar inherits Rectangle {
+    in property <length> content;
+    in property <length> page;
+    in-out property <length> offset;
+
+    property <length> room: Math.max(0px, root.content - root.page);
+    property <length> arrow: Art.loaded ? 40px : 0px;
+
+    width: 36px;
+    visible: root.room > 0px;
+
+    function move(to: length) {
+        root.offset = -Math.clamp(Math.round(to / 4px) * 4px, 0px, root.room);
+    }
+
+    if Art.loaded: Arrow {
+        y: 0px;
+        source: Art.arrow-up;
+        clicked => { root.move(-root.offset - 108px); }
+    }
+    if Art.loaded: Arrow {
+        y: root.height - self.height;
+        source: Art.arrow-down;
+        clicked => { root.move(-root.offset + 108px); }
+    }
+
+    track := TouchArea {
+        property <length> grab;
+        property <length> travel: self.height - thumb.height;
+        y: root.arrow;
+        height: root.height - 2 * root.arrow;
+
+        function drag() {
+            root.move((self.mouse-y - self.grab) / self.travel * root.room);
+        }
+
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                self.grab = self.mouse-y >= thumb.y && self.mouse-y < thumb.y + thumb.height ? self.mouse-y - thumb.y : thumb.height / 2;
+                self.drag();
+            }
+        }
+        moved => { self.drag(); }
+
+        Rectangle {
+            x: 12px;
+            width: 12px;
+            background: Theme.slot;
+            border-width: 4px;
+            border-color: Theme.soft;
+        }
+        thumb := Rectangle {
+            x: 4px;
+            y: root.room > 0px ? Math.round(-root.offset / root.room * track.travel / 1phx) * 1phx : 0px;
+            width: 28px;
+            height: 40px;
+            background: Art.loaded ? transparent : Theme.button;
+            border-width: Art.loaded ? 0px : 4px;
+            border-color: Theme.soft;
+            Icon {
+                width: 100%;
+                height: 100%;
+                source: Art.scroll-thumb;
+                k: 4;
+            }
+        }
+    }
+}
+
+/// Left column of a page: a villager, what they say, and whatever the page puts below.
+export component SideColumn inherits Rectangle {
+    in property <image> face;
+    in property <string> speech;
+    /// False hides the portrait to make room in short windows.
+    in property <bool> portrait: true;
+
+    width: 240px;
+
+    VerticalLayout {
+        spacing: 12px;
+        if root.portrait && Art.loaded: Panel {
+            height: 240px;
+            Rectangle {
+                x: 24px;
+                y: 24px;
+                width: 192px;
+                height: 192px;
+                background: Theme.slot;
+                Icon {
+                    width: 100%;
+                    height: 100%;
+                    source: root.face;
+                }
+            }
+        }
+        Bubble {
+            height: 112px;
+            Body {
+                x: 20px;
+                y: 16px;
+                width: parent.width - 40px;
+                height: parent.height - 32px;
+                text: root.speech;
+                wrap: word-wrap;
+                line-height-factor: 1.2;
+            }
+        }
+        Rectangle {
+            @children
+        }
+    }
+}

@@ -1,0 +1,67 @@
+import "fonts/PixelifySans-Bold.ttf";
+import "fonts/Jersey20-Regular.ttf";
+
+// Pixel rule: every size, padding and position is a multiple of 4px (one art pixel),
+// so art pixels stay whole at 100, 125, 150, 175 and 200% scaling.
+export global Theme {
+    out property <color> ink: #45121c;
+    out property <color> soft: #833604;
+    out property <color> parchment: #ffd284;
+    out property <color> slot: #dea96b;
+    out property <color> light: #ffe6b3;
+    out property <color> button: #fa9305;
+    out property <color> danger: #9b1c10;
+    out property <color> ok: #2f5d12;
+
+    out property <string> title-font: "Pixelify Sans";
+    out property <string> body-font: "Jersey 20";
+
+    /// Rounds up to the 4px grid. For sizes that depend on text.
+    public pure function grid(size: length) -> length {
+        return Math.ceil(size / 4px) * 4px;
+    }
+}
+
+/// A nine-slice image; the borders are in art pixels.
+export struct Frame {
+    image: image,
+    top: int,
+    right: int,
+    bottom: int,
+    left: int,
+}
+
+// Images cut from the game's textures by src/art.rs. Without them (`loaded` is false)
+// the widgets draw plain rectangles and hide icons.
+export global Art {
+    in property <bool> loaded;
+    /// Image pixels per art pixel, except in `sky`.
+    in property <int> density: 1;
+
+    in property <Frame> frame;
+    in property <Frame> row;
+    in property <Frame> button;
+    in property <Frame> tab;
+    in property <Frame> bubble;
+    in property <Frame> field;
+
+    in property <image> search;
+    in property <image> backpack;
+    in property <image> mail;
+    in property <image> gamepad;
+    in property <image> play;
+    in property <image> close;
+    in property <image> check-off;
+    in property <image> check-on;
+    in property <image> arrow-up;
+    in property <image> arrow-down;
+    in property <image> scroll-thumb;
+    in property <image> alert;
+    in property <image> trash;
+    in property <image> star;
+
+    in property <image> pierre;
+    in property <image> robin;
+    in property <image> wizard;
+    in property <image> sky;
+}

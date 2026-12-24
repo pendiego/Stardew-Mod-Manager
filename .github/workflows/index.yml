@@ -1,0 +1,26 @@
+name: index
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+      - run: cargo run --release -p hub-core --bin indexer -- --out index.json
+      - name: Publish
+        run: |
+          # A prerelease stays out of releases/latest.
+          gh release view index >/dev/null 2>&1 || gh release create index --prerelease --title index --notes "Mod index, rebuilt daily."
+          gh release upload index index.json --clobber

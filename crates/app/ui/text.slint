@@ -1,0 +1,64 @@
+export enum InstallState {
+    queued,
+    downloading,
+    waiting,
+    update,
+    enable,
+    installed,
+    incompatible,
+    install,
+    nexus,
+}
+
+/// Turns the codes and numbers that Rust sends into text.
+export global Tr {
+    public pure function state(state: InstallState, progress: int) -> string {
+        if state == InstallState.queued { return @tr("Queued"); }
+        if state == InstallState.downloading { return "\{progress}%"; }
+        if state == InstallState.waiting { return @tr("Waiting…"); }
+        if state == InstallState.update { return @tr("Update"); }
+        if state == InstallState.enable { return @tr("Enable"); }
+        if state == InstallState.installed { return @tr("Installed"); }
+        if state == InstallState.incompatible { return @tr("Incompatible"); }
+        if state == InstallState.install { return @tr("Install"); }
+        return @tr("On Nexus");
+    }
+
+    public pure function downloads(count: int) -> string {
+        if count >= 1000000 { return @tr("{}M downloads", Math.round(count / 100000) / 10); }
+        if count >= 1000 { return @tr("{}K downloads", Math.round(count / 1000)); }
+        return @tr("{} downloads", count);
+    }
+
+    /// `name` is the Nexus category; empty means all of them.
+    public pure function category(name: string) -> string {
+        if name == "" { return @tr("All categories"); }
+        if name == "Gameplay Mechanics" { return @tr("Gameplay Mechanics"); }
+        if name == "Characters" { return @tr("Characters"); }
+        if name == "Portraits" { return @tr("Portraits"); }
+        if name == "Visuals and Graphics" { return @tr("Visuals and Graphics"); }
+        if name == "Items" { return @tr("Items"); }
+        if name == "Dialogue" { return @tr("Dialogue"); }
+        if name == "Miscellaneous" { return @tr("Miscellaneous"); }
+        if name == "Livestock and Animals" { return @tr("Livestock and Animals"); }
+        if name == "Furniture" { return @tr("Furniture"); }
+        if name == "User Interface" { return @tr("User Interface"); }
+        if name == "Maps" { return @tr("Maps"); }
+        if name == "New Characters" { return @tr("New Characters"); }
+        if name == "Clothing" { return @tr("Clothing"); }
+        if name == "Buildings" { return @tr("Buildings"); }
+        if name == "Crafting" { return @tr("Crafting"); }
+        if name == "Crops" { return @tr("Crops"); }
+        if name == "Expansions" { return @tr("Expansions"); }
+        if name == "Pets / Horses" { return @tr("Pets / Horses"); }
+        if name == "Events" { return @tr("Events"); }
+        if name == "Modding Tools" { return @tr("Modding Tools"); }
+        if name == "Cheats" { return @tr("Cheats"); }
+        if name == "Player" { return @tr("Player"); }
+        if name == "Fishing" { return @tr("Fishing"); }
+        if name == "Audio" { return @tr("Audio"); }
+        if name == "Locations" { return @tr("Locations"); }
+        if name == "Interiors" { return @tr("Interiors"); }
+        return name;
+    }
+}

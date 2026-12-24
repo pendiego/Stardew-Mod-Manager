@@ -1,0 +1,113 @@
+import { Theme, Art, Frame } from "theme.slint";
+import { Panel, Tab, GameButton } from "widgets.slint";
+import { Explore, ExploreState, ModRow } from "explore.slint";
+import { InstallState } from "text.slint";
+
+export { Theme, Art, Frame, ExploreState, ModRow, InstallState }
+
+export enum Page { explore, installed, updates, settings }
+
+component PageTab inherits Rectangle {
+    in property <Page> page;
+    in property <Page> current;
+    in property <string> text;
+    in property <image> icon;
+    in property <int> icon-k: 3;
+    in property <bool> compact;
+    callback selected(page: Page);
+    min-width: tab.min-width;
+    preferred-width: tab.preferred-width;
+    tab := Tab {
+        y: root.page == root.current ? 0px : 8px;
+        text: root.text;
+        icon: root.icon;
+        icon-k: root.icon-k;
+        selected: root.page == root.current;
+        compact: root.compact;
+        clicked => { root.selected(root.page); }
+    }
+}
+
+export component AppWindow inherits Window {
+    in-out property <Page> page: Page.explore;
+    in property <int> update-count;
+    in property <bool> smapi-installed: true;
+    /// Play, or install SMAPI when it is missing.
+    callback play();
+
+    title: "Stardew Mod Hub";
+    icon: @image-url("icon.png");
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 1024px;
+    min-height: 700px;
+    background: Theme.slot;
+    default-font-family: Theme.body-font;
+    default-font-size: 20px;
+    forward-focus: shortcuts;
+
+    if Art.loaded: Image {
+        // Covers the window at a whole number of physical pixels per art pixel.
+        property <length> unit: Math.ceil(Math.max(root.width / (self.source.width * 1phx), root.height / (self.source.height * 1phx))) * 1phx;
+        x: Math.round((root.width - self.width) / 2phx) * 1phx;
+        y: root.height - self.height;
+        width: self.source.width * self.unit;
+        height: self.source.height * self.unit;
+        source: Art.sky;
+        image-fit: fill;
+        image-rendering: pixelated;
+        accessible-role: none;
+    }
+
+    shortcuts := FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+
+        KeyBinding { keys: @keys(Control + "1"); activated => { root.page = Page.explore; } }
+        KeyBinding { keys: @keys(Control + "2"); activated => { root.page = Page.installed; } }
+        KeyBinding { keys: @keys(Control + "3"); activated => { root.page = Page.updates; } }
+        KeyBinding { keys: @keys(Control + "4"); activated => { root.page = Page.settings; } }
+
+        // The panel covers the lower edge of the tabs.
+        HorizontalLayout {
+            x: 40px;
+            y: 20px;
+            height: 72px;
+            width: self.preferred-width;
+            spacing: 4px;
+            accessible-role: tab-list;
+
+            PageTab { page: Page.explore; current: root.page; compact: root.width < 1100px; text: @tr("Explore"); icon: Art.search; icon-k: 2; selected(page) => { root.page = page; } }
+            PageTab { page: Page.installed; current: root.page; compact: root.width < 1100px; text: @tr("tab" => "Installed"); icon: Art.backpack; selected(page) => { root.page = page; } }
+            PageTab { page: Page.updates; current: root.page; compact: root.width < 1100px; text: root.update-count > 0 ? @tr("Updates ({})", root.update-count) : @tr("Updates"); icon: Art.mail; selected(page) => { root.page = page; } }
+            PageTab { page: Page.settings; current: root.page; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.gamepad; selected(page) => { root.page = page; } }
+        }
+
+        GameButton {
+            x: parent.width - self.width - 40px;
+            y: 24px;
+            width: self.preferred-width;
+            text: root.smapi-installed ? @tr("Play") : @tr("Install SMAPI");
+            icon: Art.play;
+            clicked => { root.play(); }
+        }
+
+        Panel {
+            x: 24px;
+            y: 84px;
+            width: parent.width - 48px;
+            height: parent.height - self.y - 24px;
+
+            Rectangle {
+                x: 32px;
+                y: 32px;
+                width: parent.width - 64px;
+                height: parent.height - 64px;
+
+                if root.page == Page.explore: Explore {
+                    portrait: root.height >= 760px;
+                }
+            }
+        }
+    }
+}

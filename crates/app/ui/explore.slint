@@ -1,0 +1,228 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Art } from "theme.slint";
+import { Title, Body, Control, GameButton, Segmented, Select, Field, ScrollBar, SideColumn } from "widgets.slint";
+import { InstallState, Tr } from "text.slint";
+
+export struct ModRow {
+    id: string,
+    name: string,
+    summary: string,
+    author: string,
+    /// Zero when unknown.
+    downloads: int,
+    category: string,
+    /// 112x72 logical pixels, or empty.
+    thumb: image,
+    state: InstallState,
+    progress: int,
+}
+
+export global ExploreState {
+    in property <[ModRow]> rows;
+    in-out property <string> search;
+    /// 0: one click from GitHub, 1: everything on Nexus.
+    in-out property <int> source;
+    in-out property <int> sort;
+    /// Nexus name, empty for all.
+    in-out property <string> category;
+    out property <[string]> categories: ["", "Gameplay Mechanics", "Characters", "Portraits", "Visuals and Graphics", "Items", "Dialogue", "Miscellaneous", "Livestock and Animals", "Furniture", "User Interface", "Maps", "New Characters", "Clothing", "Buildings", "Crafting", "Crops", "Expansions", "Pets / Horses", "Events", "Modding Tools", "Cheats", "Player", "Fishing", "Audio", "Locations", "Interiors"];
+
+    /// Search, source, sort or category changed.
+    callback query-changed();
+    callback open(index: int);
+    callback act(index: int);
+}
+
+component ModRowView inherits Control {
+    in property <ModRow> mod;
+    callback act();
+
+    height: 104px;
+    art: Art.row;
+    outline-inset: 4px;
+    label: root.mod.name;
+    accessible-description: root.mod.summary;
+
+    Rectangle {
+        x: 16px;
+        y: 16px;
+        width: 112px;
+        height: 72px;
+        background: Theme.slot;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.mod.thumb;
+            accessible-role: none;
+        }
+    }
+    VerticalLayout {
+        x: 144px;
+        y: 12px;
+        width: button.x - 16px - self.x;
+        height: 80px;
+        Title {
+            height: 32px;
+            text: root.mod.name;
+        }
+        Body {
+            height: 24px;
+            text: root.mod.summary;
+        }
+        Body {
+            height: 24px;
+            color: Theme.soft;
+            text: root.mod.author
+                + (root.mod.downloads > 0 ? "  ·  " + Tr.downloads(root.mod.downloads) : "")
+                + (root.mod.category != "" ? "  ·  " + Tr.category(root.mod.category) : "");
+        }
+    }
+    button := GameButton {
+        x: parent.width - self.width - 20px;
+        y: 28px;
+        width: 164px;
+        text: Tr.state(root.mod.state, root.mod.progress);
+        primary: root.mod.state == InstallState.install || root.mod.state == InstallState.update
+            || root.mod.state == InstallState.enable || root.mod.state == InstallState.downloading;
+        clicked => { root.act(); }
+        focus-gained => { root.focus-gained(); }
+    }
+}
+
+export component Explore inherits Rectangle {
+    in property <bool> portrait <=> side.portrait;
+
+    side := SideColumn {
+        x: 0px;
+        height: 100%;
+        face: Art.pierre;
+        speech: ExploreState.source == 0
+            ? @tr("Everything here installs in one click, straight from the author's GitHub.")
+            : @tr("This is all of Nexus. Some mods need one more click on their page.");
+
+        categories := ListView {
+            // One Tab stop; Up and Down move the choice and the focus with it.
+            property <bool> focus-follows;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            accessible-role: radio-group;
+            for name[i] in ExploreState.categories: Rectangle {
+                height: 36px;
+                entry := Control {
+                    property <bool> chosen: name == ExploreState.category;
+                    x: 0px;
+                    y: 0px;
+                    width: 228px;
+                    height: 32px;
+                    bare: true;
+                    background: self.chosen ? Theme.slot : transparent;
+                    outline-inset: 0px;
+                    tab-stop: self.chosen;
+                    label: Tr.category(name);
+                    accessible-role: radio-button;
+                    accessible-checkable: true;
+                    accessible-checked: self.chosen;
+
+                    function choose(index: int) {
+                        ExploreState.category = ExploreState.categories[index];
+                        ExploreState.query-changed();
+                    }
+
+                    changed chosen => {
+                        if self.chosen && categories.focus-follows {
+                            categories.focus-follows = false;
+                            self.focus();
+                        }
+                    }
+                    clicked => { self.choose(i); }
+                    key(event) => {
+                        if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                            if event.text == Key.UpArrow ? i > 0 : i < ExploreState.categories.length - 1 {
+                                categories.focus-follows = true;
+                                self.choose(event.text == Key.UpArrow ? i - 1 : i + 1);
+                            }
+                            return accept;
+                        }
+                        reject
+                    }
+                    focus-gained => {
+                        // Neighbours too, so the next entry already exists.
+                        categories.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                        categories.ensure-row-visible(Math.min(ExploreState.categories.length - 1, i + 1), ScrollBehavior.instant);
+                    }
+                    Body {
+                        x: 12px;
+                        width: parent.width - 24px;
+                        text: Tr.category(name);
+                    }
+                }
+            }
+        }
+        // Shows that the list goes on; the wheel and the arrow keys scroll it.
+        if categories.content-height > categories.visible-height: Rectangle {
+            x: parent.width - 4px;
+            width: 4px;
+            y: Math.round(-categories.content-y / categories.content-height * categories.visible-height / 1phx) * 1phx;
+            height: Math.round(categories.visible-height * categories.visible-height / categories.content-height / 1phx) * 1phx;
+            background: Theme.soft;
+        }
+    }
+
+    Rectangle {
+        x: 264px;
+        width: parent.width - self.x;
+
+        HorizontalLayout {
+            y: 0px;
+            height: 48px;
+            spacing: 12px;
+            Field {
+                text <=> ExploreState.search;
+                placeholder: @tr("Search mods");
+                icon: Art.search;
+                edited => { ExploreState.query-changed(); }
+            }
+            Segmented {
+                options: root.width < 1040px ? [@tr("1 click"), @tr("All")] : [@tr("1 click (GitHub)"), @tr("All (Nexus)")];
+                current <=> ExploreState.source;
+                selected => { ExploreState.query-changed(); }
+            }
+            Select {
+                name: @tr("Sort by");
+                options: [@tr("Most downloaded"), @tr("Recently updated"), @tr("Newest"), @tr("Most endorsed"), @tr("Name")];
+                current <=> ExploreState.sort;
+                selected => { ExploreState.query-changed(); }
+            }
+        }
+
+        list := ListView {
+            x: 0px;
+            y: 64px;
+            width: parent.width - 44px;
+            height: parent.height - self.y;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            for mod[i] in ExploreState.rows: Rectangle {
+                height: 108px;
+                ModRowView {
+                    y: 0px;
+                    mod: mod;
+                    clicked => { ExploreState.open(i); }
+                    act => { ExploreState.act(i); }
+                    focus-gained => {
+                        list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                        list.ensure-row-visible(Math.min(ExploreState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                    }
+                }
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width;
+            y: list.y;
+            height: list.height;
+            content: list.content-height;
+            page: list.visible-height;
+            offset <=> list.content-y;
+        }
+    }
+}
