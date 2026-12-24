@@ -12,7 +12,7 @@ use slint::{
         update_timers_and_animations,
     },
 };
-use stardew_mod_manager::{AppWindow, ExploreState, Hub, ModRow, Sound};
+use stardew_mod_manager::{AppWindow, ExploreState, Hub, ModRow};
 
 struct Headless(Rc<MinimalSoftwareWindow>, Rc<Cell<Duration>>);
 
@@ -70,23 +70,20 @@ fn a_button_that_opens_a_window_sounds_once_and_rests_until_it_shows() {
     let log = events.clone();
     hub.on_play(move || log.borrow_mut().push("play".to_owned()));
     let click_play = || app.click(1200., 72.);
-    let wait = |time| app.wait(time);
-    let click = format!("{:?}", Sound::Click);
 
     click_play();
-    wait(Duration::from_millis(500));
+    app.wait(Duration::from_millis(500));
     click_play();
-    assert_eq!(*events.borrow(), [click.as_str(), "play"]);
+    assert_eq!(*events.borrow(), ["Click", "play"]);
 
-    wait(Duration::from_secs(2));
+    app.wait(Duration::from_secs(2));
     click_play();
-    assert_eq!(*events.borrow(), [click.as_str(), "play", &click, "play"]);
+    assert_eq!(*events.borrow(), ["Click", "play", "Click", "play"]);
 
-    // A download in its place takes no click at all.
-    wait(Duration::from_secs(3));
+    app.wait(Duration::from_secs(3));
     hub.set_smapi_progress(10);
     click_play();
-    assert_eq!(events.borrow().len(), 4);
+    assert_eq!(events.borrow().len(), 4, "a download in its place takes no click");
 }
 
 #[test]

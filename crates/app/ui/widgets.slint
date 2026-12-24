@@ -130,7 +130,6 @@ export component Bubble inherits Skin {
     art: Art.bubble;
 }
 
-/// Something is on its way.
 export component Dots {
     property <int> hopping;
 
@@ -155,7 +154,7 @@ export component Dots {
 export component Control inherits Skin {
     in property <string> label;
     in property <bool> enabled: true;
-    /// Still at work on the last click, so it takes no other.
+    /// The work it starts is already running, so it takes no click.
     in property <bool> loading;
     /// A click opens another window, which takes a moment to show.
     in property <bool> opens;
@@ -177,7 +176,7 @@ export component Control inherits Skin {
 
     function activate() {
         if root.enabled && !root.busy {
-            // First, so that what the click leads to can play over it.
+            // First, because the next sound cuts this one off.
             Hub.sound(root.sound);
             root.opening = root.opens;
             root.clicked();

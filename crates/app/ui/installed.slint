@@ -111,8 +111,7 @@ component InstalledRowView inherits RowFrame {
         GameButton {
             text: @tr("Uninstall");
             primary: false;
-            enabled: !root.valid || !root.mod.busy;
-            loading: !root.valid && root.mod.busy;
+            loading: root.mod.busy;
             clicked => { root.uninstall(); }
             focus-gained => { root.focus-gained(); }
         }

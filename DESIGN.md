@@ -89,8 +89,8 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 - Everything that inherits `Control` plays a sound. `sound` picks another one than `Sound.click`.
 - Work that can take more than an instant sets `loading`: the button shows `Dots` instead of its text, keeps its width and takes no other click. Use `enabled: false` only for what cannot be done now.
 - A button that opens a web page, a folder, a file dialog or the game sets `opens`, because nothing tells us when the other window shows.
-- A list that waits for new rows keeps the old ones, dimmed. An empty one sets `loading` on its `EmptyState`.
-- `src/sound.rs` maps each `Sound` to the game's effect. A new one must be a cue that plays one wave as it is.
+- Explore keeps the old rows, dimmed, while it waits for new ones. An empty list sets `loading` on its `EmptyState`.
+- `src/sound.rs` maps each `Sound` to the game's effect. A new one must be a cue that plays one wave of at most 1 MiB, without events or variations.
 - Check with `snapshot <page> <out.png> --busy`.
 
 ## Words

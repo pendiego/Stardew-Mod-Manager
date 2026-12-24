@@ -71,8 +71,7 @@ export global Tr {
         return @tr("{} was removed.", name);
     }
 
-    /// For the Discord profile.
-    public pure function doing(page: Page, setup: bool) -> string {
+    public pure function presence-doing(page: Page, setup: bool) -> string {
         if setup { return @tr("Getting started"); }
         if page == Page.explore { return @tr("Looking for mods"); }
         if page == Page.installed { return @tr("Organizing mods"); }
@@ -80,8 +79,7 @@ export global Tr {
         return @tr("Changing settings");
     }
 
-    /// For the Discord profile.
-    public pure function active-mods(count: int) -> string {
+    public pure function presence-mods(count: int) -> string {
         if count == 0 { return ""; }
         return count == 1 ? @tr("1 mod on") : @tr("{} mods on", count);
     }

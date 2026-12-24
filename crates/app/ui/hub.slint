@@ -10,7 +10,6 @@ export enum SteamStatus { none, no-smapi, pending, done }
 /// The app's own update; when `ready`, it is in place and runs from the next start.
 export enum AppUpdate { idle, checking, latest, downloading, ready, failed }
 
-/// Named after what happens; `src/sound.rs` picks the game's effect.
 export enum Sound { click, toggle, open, close, done, removed, error }
 
 export struct Toast {
@@ -47,8 +46,7 @@ export global Hub {
     in property <string> update-version;
     /// Percent.
     in property <int> update-progress;
-    /// Restarts as soon as the work in progress is done.
-    in property <bool> restarting;
+    in property <bool> restart-pending;
 
     callback page-changed();
     callback play();

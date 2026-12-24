@@ -19,7 +19,7 @@ const CUES: [(Sound, &str); 7] = [
 /// WAV files. Never freed, because Windows still reads them after `play` returns.
 static WAVES: OnceLock<Vec<(Sound, Vec<u8>)>> = OnceLock::new();
 
-/// Reads the sounds once; call it off the UI thread. The app stays silent when it cannot.
+/// The app stays silent when it cannot read them.
 pub fn load(game_dir: &Path) {
     if WAVES.get().is_some() {
         return;

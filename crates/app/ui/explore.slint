@@ -61,7 +61,7 @@ export global ExploreState {
         { name: "Miscellaneous", header: false },
     ];
 
-    /// The rows are still those of the query before.
+    /// Waiting for the first page of a query.
     in property <bool> loading;
     in property <bool> loading-more;
     /// Nexus did not answer.
@@ -321,8 +321,9 @@ export component Explore inherits Rectangle {
                     y: 0px;
                     mod: mod;
                     compact: root.width < 1040px;
-                    // The keyboard gets past the area that keeps clicks away.
-                    clicked => { if !ExploreState.loading { ExploreState.open(i); } }
+                    loading: ExploreState.loading;
+                    clicked => { ExploreState.open(i); }
+                    // A TouchArea stops the mouse, not the keyboard.
                     act => { if !ExploreState.loading { ExploreState.act(i); } }
                     shown => { ExploreState.need-thumb(i); }
                     focus-gained => {

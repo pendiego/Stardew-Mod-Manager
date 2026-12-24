@@ -292,7 +292,7 @@ component AppCard inherits RowFrame {
                 primary: root.downloading || root.ready;
                 filled: root.downloading ? Hub.update-progress : -1;
                 enabled: root.ready ? !Hub.steam-busy : !root.downloading;
-                loading: Hub.update == AppUpdate.checking || Hub.restarting;
+                loading: Hub.update == AppUpdate.checking || Hub.restart-pending;
                 clicked => {
                     if root.ready {
                         Hub.restart();

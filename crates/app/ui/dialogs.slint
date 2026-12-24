@@ -500,7 +500,7 @@ component ToastView inherits Bubble {
                     modal: true;
                     text: @tr("Restart now");
                     enabled: !Hub.steam-busy;
-                    loading: Hub.restarting;
+                    loading: Hub.restart-pending;
                     clicked => { Hub.restart(); }
                 }
                 GameButton {

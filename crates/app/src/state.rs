@@ -73,8 +73,7 @@ struct State {
     total: usize,
     /// Answers to older queries are dropped.
     generation: u32,
-    /// Offset of the page being fetched.
-    loading: Option<usize>,
+    fetching_offset: Option<usize>,
     list_failed: bool,
     search_timer: Timer,
     thumbs: Thumbs,
@@ -112,6 +111,7 @@ struct State {
     exe: Option<PathBuf>,
     app_update: SelfUpdate,
     restart: bool,
+    restart_pending: bool,
     pending_ops: usize,
 
     models: Models,
@@ -379,7 +379,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         entries: Vec::new(),
         total: 0,
         generation: 0,
-        loading: None,
+        fetching_offset: None,
         list_failed: false,
         search_timer: Timer::default(),
         thumbs,
@@ -405,6 +405,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         exe,
         app_update: SelfUpdate::default(),
         restart: false,
+        restart_pending: false,
         pending_ops: 0,
         models: Models::default(),
     };
@@ -677,7 +678,7 @@ fn connect(ui: &AppWindow, state: &State) {
     });
     settings.on_clear_backups(|| {
         act(|s| {
-            s.clearing_backups = s.game.is_some();
+            s.clearing_backups = true;
             s.op(
                 |game| mods::clear_backups(&game.join("Mods")),
                 |s, result| {
@@ -971,10 +972,11 @@ impl State {
 
     /// Opens the app again once all work is done, also what was asked for meanwhile.
     fn restart(&mut self) {
-        self.restart = true;
+        self.restart_pending = true;
         if self.steam_busy || self.pending_ops > 0 {
             return Timer::single_shot(Duration::from_millis(100), || with(State::restart));
         }
+        self.restart = true;
         let _ = slint::quit_event_loop();
     }
 
@@ -1138,7 +1140,7 @@ impl State {
     fn query(&mut self) {
         self.search_timer.stop();
         self.generation += 1;
-        self.loading = None;
+        self.fetching_offset = None;
         let showing_index_fallback = self.showing_index_fallback();
         self.list_failed = showing_index_fallback && self.on_nexus();
         if !self.on_nexus() || showing_index_fallback {
@@ -1153,13 +1155,13 @@ impl State {
     }
 
     fn more(&mut self) {
-        if self.on_nexus() && self.loading.is_none() && !self.list_failed && self.entries.len() < self.total {
+        if self.on_nexus() && self.fetching_offset.is_none() && !self.list_failed && self.entries.len() < self.total {
             self.fetch(self.entries.len());
         }
     }
 
     fn fetch(&mut self, offset: usize) {
-        self.loading = Some(offset);
+        self.fetching_offset = Some(offset);
         let generation = self.generation;
         let query = Query { offset: offset as u32, ..self.current_query() };
         background(
@@ -1168,7 +1170,7 @@ impl State {
                 if s.generation != generation {
                     return;
                 }
-                s.loading = None;
+                s.fetching_offset = None;
                 match result {
                     Ok((pages, total)) => {
                         s.list_failed = false;
@@ -1647,8 +1649,8 @@ impl State {
     fn refresh_presence(&mut self, ui: &AppWindow) {
         let (hub, tr) = (ui.global::<Hub>(), ui.global::<Tr>());
         let activity = (!self.settings.hide_presence).then(|| Activity {
-            doing: tr.invoke_doing(hub.get_page(), hub.get_setup()).into(),
-            mods: tr.invoke_active_mods(ui.global::<InstalledState>().get_active()).into(),
+            doing: tr.invoke_presence_doing(hub.get_page(), hub.get_setup()).into(),
+            mods: tr.invoke_presence_mods(ui.global::<InstalledState>().get_active()).into(),
         });
         if activity != self.activity {
             self.activity.clone_from(&activity);
@@ -1669,7 +1671,7 @@ impl State {
             (Some(true), Some(_)) => SteamStatus::Done,
         });
         hub.set_steam_busy(self.steam_busy);
-        hub.set_restarting(self.restart);
+        hub.set_restart_pending(self.restart_pending);
         hub.set_smapi_progress(self.smapi_progress().unwrap_or(-2));
         let (update, version, percent) = match &self.app_update {
             SelfUpdate::Idle => (AppUpdate::Idle, "", 0),
@@ -1703,8 +1705,8 @@ impl State {
         };
         sync(&self.models.explore, self.entries.iter().map(row).collect());
         let explore = ui.global::<ExploreState>();
-        explore.set_loading(self.loading == Some(0));
-        explore.set_loading_more(self.loading.is_some_and(|offset| offset > 0));
+        explore.set_loading(self.fetching_offset == Some(0));
+        explore.set_loading_more(self.fetching_offset.is_some_and(|offset| offset > 0));
         explore.set_failed(if self.on_nexus() { self.list_failed } else { self.meta_failed });
     }
 

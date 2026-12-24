@@ -20,13 +20,12 @@ const RESEND: Duration = Duration::from_secs(15);
 const HANDSHAKE: u32 = 0;
 const MESSAGE: u32 = 1;
 
-/// Larger than any answer; bounds the allocation.
+/// Discord's own limit for a frame; bounds the allocation.
 const MAX_SIZE: u32 = 1 << 16;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Activity {
     pub doing: String,
-    /// Left out when empty.
     pub mods: String,
 }
 
@@ -47,7 +46,6 @@ fn run(changes: &Receiver<Option<Activity>>) {
             None => changes.recv().map_err(|_| RecvTimeoutError::Disconnected),
         };
         match change {
-            // Discord limits how often this may change.
             Ok(next) => shown = changes.try_iter().last().unwrap_or(next),
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
@@ -81,7 +79,6 @@ fn set_activity(activity: &Activity, since: u64) -> Value {
     json!({ "cmd": "SET_ACTIVITY", "nonce": "activity", "args": { "pid": process::id(), "activity": shown } })
 }
 
-/// Sends a message and waits for its answer.
 fn exchange(pipe: &mut (impl Read + Write), kind: u32, message: &Value) -> io::Result<()> {
     let message = message.to_string();
     // The pipe takes a message only in one write.

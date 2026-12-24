@@ -8,7 +8,7 @@ use std::{
 
 use crate::{Error, Result};
 
-/// Larger than any effect; bounds the allocation for a corrupt bank.
+/// Bounds the allocation for a corrupt bank. Most music is larger.
 const MAX_SIZE: usize = 1 << 20;
 
 const ADPCM: usize = 2;
@@ -38,14 +38,14 @@ fn u32_at(data: &[u8], at: usize) -> Result<usize> {
     Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
 }
 
-/// The effect the game calls `cue`, as a WAV file. Only for cues that play one wave as it is.
+/// The wave of `cue` as a WAV file, without the cue's volume, pitch and effects. Fails for cues with
+/// events or variations.
 pub fn read(game_dir: &Path, cue: &str) -> Result<Vec<u8>> {
     let dir = game_dir.join("Content").join("XACT");
     let (bank, track) = find(&fs::read(dir.join("Sound Bank.xsb"))?, cue)?;
-    wave(&mut File::open(dir.join(bank).with_extension("xwb"))?, track)
+    wave(&mut File::open(dir.join(format!("{bank}.xwb")))?, track)
 }
 
-/// Name of the wave bank, and the wave's place in it.
 fn find(bank: &[u8], cue: &str) -> Result<(String, usize)> {
     if bytes(bank, 0, 4)? != b"SDBK" || u16_at(bank, 6)? != 43 {
         return Err(bad("not a sound bank"));
@@ -105,7 +105,7 @@ fn wave(bank: &mut (impl Read + Seek), track: usize) -> Result<Vec<u8>> {
     u32s(&mut wav, &[50]);
     u16s(&mut wav, &[ADPCM, channels]);
     u32s(&mut wav, &[rate, rate * block * channels / samples]);
-    // Bits per sample, then the size and the start of the ADPCM part.
+    // Block align, bits per sample, size of the extension, samples per block, number of predictors.
     u16s(&mut wav, &[block * channels, 4, 32, samples, COEFFICIENTS.len() / 2]);
     wav.extend(COEFFICIENTS.iter().flat_map(|c| c.to_le_bytes()));
     wav.extend(b"data");
@@ -125,13 +125,12 @@ mod tests {
         data[at..at + value.len()].copy_from_slice(value);
     }
 
-    /// Cues: `click` (simple), `open` (complex with one sound), `many` (with variations).
     fn sound_bank() -> Vec<u8> {
         let mut b = Vec::new();
         put(&mut b, 0, b"SDBK");
         put(&mut b, 6, &[43]);
         put(&mut b, 19, &[1]);
-        put(&mut b, 30, &[16]);
+        put(&mut b, 30, &[22]);
         for (at, offset) in [(34, 100u32), (38, 110), (42, 200), (58, 300)] {
             put(&mut b, at, &offset.to_le_bytes());
         }
@@ -141,7 +140,7 @@ mod tests {
         put(&mut b, 125, &[0; 15]);
         put(&mut b, 159, &[7, 0, 1]);
         put(&mut b, 179, &[3, 0, 0]);
-        put(&mut b, 200, b"click\0open\0many\0");
+        put(&mut b, 200, b"simple\0complex\0varied\0");
         put(&mut b, 300, b"Wave Bank");
         put(&mut b, 364, b"Wave Bank(1.4)");
         put(&mut b, 427, &[0]);
@@ -151,34 +150,48 @@ mod tests {
     #[test]
     fn finds_the_wave_of_a_cue() {
         let bank = sound_bank();
-        assert_eq!(find(&bank, "click").unwrap(), ("Wave Bank(1.4)".to_owned(), 7));
-        assert_eq!(find(&bank, "open").unwrap(), ("Wave Bank".to_owned(), 3));
-        assert!(find(&bank, "many").is_err());
+        assert_eq!(find(&bank, "simple").unwrap(), ("Wave Bank(1.4)".to_owned(), 7));
+        assert_eq!(find(&bank, "complex").unwrap(), ("Wave Bank".to_owned(), 3));
+        assert!(find(&bank, "varied").is_err());
         assert!(find(&bank, "missing").is_err());
-        assert!((0..bank.len()).all(|len| find(&bank[..len], "click").is_err()));
+        assert!((0..bank.len()).all(|len| find(&bank[..len], "simple").is_err()));
+    }
+
+    const STEREO: u32 = 48 << 23 | 44100 << 5 | 2 << 2 | 2;
+
+    /// Its only wave is number 7.
+    fn wave_bank(format: u32, len: u32) -> Vec<u8> {
+        let mut b = Vec::new();
+        put(&mut b, 0, b"WBND");
+        put(&mut b, 20, &52u32.to_le_bytes());
+        put(&mut b, 44, &300u32.to_le_bytes());
+        put(&mut b, 224, &format.to_le_bytes());
+        put(&mut b, 228, &4u32.to_le_bytes());
+        put(&mut b, 232, &len.to_le_bytes());
+        put(&mut b, 304, b"abcd");
+        b
+    }
+
+    #[test]
+    fn reads_a_bank_with_a_dot_in_its_name() {
+        let game = tempfile::tempdir().unwrap();
+        let dir = game.path().join("Content/XACT");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("Sound Bank.xsb"), sound_bank()).unwrap();
+        fs::write(dir.join("Wave Bank(1.4).xwb"), wave_bank(STEREO, 4)).unwrap();
+        assert!(read(game.path(), "simple").unwrap().ends_with(b"abcd"));
     }
 
     #[test]
     fn writes_a_wav_and_refuses_what_it_cannot_read() {
-        let bank = |format: u32, len: u32| {
-            let mut b = Vec::new();
-            put(&mut b, 0, b"WBND");
-            put(&mut b, 20, &52u32.to_le_bytes());
-            put(&mut b, 44, &100u32.to_le_bytes());
-            put(&mut b, 80, &format.to_le_bytes());
-            put(&mut b, 84, &4u32.to_le_bytes());
-            put(&mut b, 88, &len.to_le_bytes());
-            put(&mut b, 104, b"abcd");
-            Cursor::new(b)
-        };
-        let stereo = 48 << 23 | 44100 << 5 | 2 << 2 | 2;
-        let wav = wave(&mut bank(stereo, 4), 1).unwrap();
+        let read = |format, len| wave(&mut Cursor::new(wave_bank(format, len)), 7);
+        let wav = read(STEREO, 4).unwrap();
         assert_eq!(u32_at(&wav, 4).unwrap(), wav.len() - 8);
         assert_eq!((u16_at(&wav, 22).unwrap(), u32_at(&wav, 24).unwrap()), (2, 44100));
         assert_eq!((u16_at(&wav, 32).unwrap(), u16_at(&wav, 38).unwrap()), (140, 128));
         assert_eq!(wav[70..], *b"data\x04\0\0\0abcd");
-        assert!(wave(&mut bank(stereo & !3, 4), 1).is_err(), "PCM");
-        assert!(wave(&mut bank(stereo, 5), 1).is_err(), "truncated");
-        assert!(wave(&mut bank(stereo, u32::MAX), 1).is_err(), "too large");
+        assert!(read(STEREO & !3, 4).is_err(), "PCM");
+        assert!(read(STEREO, 5).is_err(), "truncated");
+        assert!(read(STEREO, u32::MAX).is_err(), "too large");
     }
 }
