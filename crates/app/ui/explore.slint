@@ -321,8 +321,9 @@ export component Explore inherits Rectangle {
                     y: 0px;
                     mod: mod;
                     compact: root.width < 1040px;
-                    clicked => { ExploreState.open(i); }
-                    act => { ExploreState.act(i); }
+                    // The keyboard gets past the area that keeps clicks away.
+                    clicked => { if !ExploreState.loading { ExploreState.open(i); } }
+                    act => { if !ExploreState.loading { ExploreState.act(i); } }
                     shown => { ExploreState.need-thumb(i); }
                     focus-gained => {
                         list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
@@ -344,11 +345,19 @@ export component Explore inherits Rectangle {
                 root.query();
             }
         }
+        if ExploreState.rows.length > 0 && ExploreState.loading: TouchArea {
+            x: list.x;
+            y: list.y;
+            width: list.width;
+            height: list.height;
+            mouse-cursor: progress;
+        }
         if ExploreState.rows.length > 0 && (ExploreState.loading || (ExploreState.loading-more && root.at-end)): Bubble {
             x: Theme.snap(list.x + (list.width - self.width) / 2);
             y: ExploreState.loading ? list.y + 24px : Theme.snap(list.y + list.height - self.height - 24px);
             width: Theme.grid(looking.preferred-width);
             height: 64px;
+            TouchArea { }
             looking := HorizontalLayout {
                 padding-left: 24px;
                 padding-right: 24px;
