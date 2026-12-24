@@ -141,6 +141,8 @@ export component Control inherits Skin {
     in property <bool> modal;
     /// Distance from the edges to the focus outline; negative is outside.
     in property <length> outline-inset: -4px;
+    out property <bool> has-hover: area.has-hover;
+    out property <bool> pressed: area.pressed;
     callback clicked();
     callback focus-gained();
     /// Keys other than Enter and Space.
@@ -235,6 +237,34 @@ export component GameButton inherits Control {
             font-size: Theme.size-body;
             overflow: clip;
         }
+    }
+}
+
+/// The X of everything that closes.
+export component Cross {
+    in property <color> color;
+
+    width: 16px;
+    height: 16px;
+    for i in 4: Rectangle {
+        Rectangle { x: i * 4px; y: i * 4px; width: 4px; height: 4px; background: root.color; }
+        Rectangle { x: 12px - i * 4px; y: i * 4px; width: 4px; height: 4px; background: root.color; }
+    }
+}
+
+/// Closes a dialog, from its top right corner.
+export component CloseButton inherits Control {
+    width: 40px;
+    height: 40px;
+    bare: true;
+    modal: true;
+    label: @tr("Close");
+
+    if root.has-hover: Rectangle {
+        background: Theme.danger;
+    }
+    Cross {
+        color: root.has-hover ? Theme.light : Theme.ink;
     }
 }
 

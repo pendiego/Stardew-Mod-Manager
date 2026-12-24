@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Title } from "widgets.slint";
+import { Title, Cross } from "widgets.slint";
 
 component WindowButton inherits TouchArea {
     in property <string> label;
@@ -86,10 +86,7 @@ export component TitleBar inherits Rectangle {
             label: @tr("Close");
             hover: Theme.danger;
             clicked => { root.close(); }
-            for i in 4: Rectangle {
-                Rectangle { x: i * 4px; y: i * 4px; width: 4px; height: 4px; background: Theme.light; }
-                Rectangle { x: 12px - i * 4px; y: i * 4px; width: 4px; height: 4px; background: Theme.light; }
-            }
+            Cross { color: Theme.light; }
         }
     }
     Rectangle {

@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Hub, Dialog, Toast, ToastKind } from "hub.slint";
-import { Title, Body, Panel, Bubble, GameButton, ActionButton, ScrollBar } from "widgets.slint";
+import { Title, Body, Panel, Bubble, GameButton, ActionButton, CloseButton, ScrollBar } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
 
 export global DetailState {
@@ -66,6 +66,12 @@ export global WaitingState {
 component Modal inherits Rectangle {
     in property <length> box-width;
     in property <length> box-height;
+    /// False for a question, which its own buttons answer.
+    in property <bool> closable: true;
+    /// Keys pressed on the X, which has the focus at first.
+    callback key(event: KeyEvent) -> EventResult;
+
+    key(event) => { reject }
 
     background: Theme.ink.with-alpha(0.6);
     // Keeps clicks and the wheel from the page behind; a click outside closes.
@@ -79,6 +85,14 @@ component Modal inherits Rectangle {
         width: root.box-width;
         height: root.box-height;
         TouchArea { }
+        // Before the content, so Tab starts here.
+        if root.closable: CloseButton {
+            x: parent.width - 72px;
+            y: 32px;
+            init => { self.focus(); }
+            clicked => { Hub.close-dialog(); }
+            key(event) => { root.key(event) }
+        }
         Rectangle {
             x: 36px;
             y: 36px;
@@ -128,6 +142,16 @@ component DetailDialog inherits Modal {
     box-width: 920px;
     box-height: Math.min(Math.floor((root.height - 64px) / 4px) * 4px, 640px);
 
+    key(event) => {
+        if event.text == Key.DownArrow || event.text == Key.UpArrow || event.text == Key.PageDown || event.text == Key.PageUp {
+            flick.content-y = Math.clamp(flick.content-y + (event.text == Key.DownArrow ? -48px
+                : event.text == Key.UpArrow ? 48px : event.text == Key.PageDown ? -flick.height : flick.height),
+                flick.height - flick.content-height, 0px);
+            return accept;
+        }
+        reject
+    }
+
     VerticalLayout {
         spacing: 16px;
         HorizontalLayout {
@@ -145,12 +169,14 @@ component DetailDialog inherits Modal {
             }
             VerticalLayout {
                 alignment: start;
+                padding-right: 48px;
                 spacing: 4px;
                 Title {
                     text: DetailState.name;
                     font-size: Theme.size-title;
                     wrap: word-wrap;
-                    max-height: 60px;
+                    vertical-alignment: top;
+                    height: Math.min(self.preferred-height, 60px);
                 }
                 Body {
                     color: Theme.soft;
@@ -159,7 +185,8 @@ component DetailDialog inherits Modal {
                 if DetailState.note != "": Body {
                     color: Theme.danger;
                     wrap: word-wrap;
-                    max-height: 60px;
+                    vertical-alignment: top;
+                    height: Math.min(self.preferred-height, 60px);
                     text: DetailState.note;
                 }
                 if DetailState.broke-in != "": Body {
@@ -172,7 +199,8 @@ component DetailDialog inherits Modal {
                 }
                 if DetailState.requires != "": Body {
                     wrap: word-wrap;
-                    max-height: 60px;
+                    vertical-alignment: top;
+                    height: Math.min(self.preferred-height, 60px);
                     text: @tr("Needs: {}", DetailState.requires);
                 }
             }
@@ -224,22 +252,6 @@ component DetailDialog inherits Modal {
         HorizontalLayout {
             height: 48px;
             spacing: 8px;
-            close := GameButton {
-                modal: true;
-                text: @tr("Close");
-                primary: false;
-                init => { self.focus(); }
-                clicked => { Hub.close-dialog(); }
-                key(event) => {
-                    if event.text == Key.DownArrow || event.text == Key.UpArrow || event.text == Key.PageDown || event.text == Key.PageUp {
-                        flick.content-y = Math.clamp(flick.content-y + (event.text == Key.DownArrow ? -48px
-                            : event.text == Key.UpArrow ? 48px : event.text == Key.PageDown ? -flick.height : flick.height),
-                            flick.height - flick.content-height, 0px);
-                        return accept;
-                    }
-                    reject
-                }
-            }
             if DetailState.has-nexus && !root.choice: GameButton {
                 modal: true;
                 text: "Nexus";
@@ -275,15 +287,20 @@ component DetailDialog inherits Modal {
 }
 
 component PlanDialog inherits Modal {
+    property <bool> installs: PlanState.github + PlanState.enable > 0;
+
     box-width: 760px;
     box-height: Math.min(Math.floor((root.height - 64px) / 4px) * 4px,
-        72px + 40px + 48px + 32px + PlanState.rows.length * 56px + (PlanState.nexus > 0 ? 64px : 0px));
+        72px + 40px + 16px + PlanState.rows.length * 56px + (PlanState.nexus > 0 ? 64px : 0px) + (root.installs ? 64px : 0px));
 
     VerticalLayout {
         spacing: 16px;
-        Title {
+        HorizontalLayout {
             height: 40px;
-            text: PlanState.github > 0 ? @tr("This is what I'll install") : @tr("This is what's missing");
+            padding-right: 48px;
+            Title {
+                text: PlanState.github > 0 ? @tr("This is what I'll install") : @tr("This is what's missing");
+            }
         }
         area := Rectangle {
             vertical-stretch: 1;
@@ -331,18 +348,10 @@ component PlanDialog inherits Modal {
             wrap: word-wrap;
             text: @tr("Mods on Nexus need your click: choose Manual download, then Slow download. I'll install each file as soon as it arrives.");
         }
-        HorizontalLayout {
+        if root.installs: HorizontalLayout {
             height: 48px;
-            spacing: 8px;
+            alignment: end;
             GameButton {
-                modal: true;
-                text: @tr("Close");
-                primary: false;
-                init => { self.focus(); }
-                clicked => { Hub.close-dialog(); }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            if PlanState.github + PlanState.enable > 0: GameButton {
                 modal: true;
                 text: PlanState.github == 0 ? @tr("Turn on") : PlanState.github == 1 ? @tr("Install 1 mod") : @tr("Install {} mods", PlanState.github);
                 clicked => { PlanState.install(); }
@@ -357,9 +366,12 @@ component WaitingDialog inherits Modal {
 
     VerticalLayout {
         spacing: 16px;
-        Title {
+        HorizontalLayout {
             height: 40px;
-            text: @tr("Waiting for {}", WaitingState.name);
+            padding-right: 48px;
+            Title {
+                text: @tr("Waiting for {}", WaitingState.name);
+            }
         }
         Body {
             vertical-stretch: 1;
@@ -372,13 +384,6 @@ component WaitingDialog inherits Modal {
         HorizontalLayout {
             height: 48px;
             spacing: 8px;
-            GameButton {
-                modal: true;
-                text: @tr("Close");
-                primary: false;
-                init => { self.focus(); }
-                clicked => { Hub.close-dialog(); }
-            }
             GameButton {
                 modal: true;
                 text: @tr("Stop waiting");
@@ -404,6 +409,7 @@ component WaitingDialog inherits Modal {
 component SteamDialog inherits Modal {
     box-width: 760px;
     box-height: 280px;
+    closable: false;
 
     VerticalLayout {
         spacing: 16px;

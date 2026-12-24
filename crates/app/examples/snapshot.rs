@@ -205,7 +205,7 @@ fn fill(ui: &AppWindow, args: &Args) {
     settings.set_app_version("0.1.0".into());
 
     let detail = ui.global::<DetailState>();
-    detail.set_name("Farm Type Manager (FTM)".into());
+    detail.set_name("Farm Type Manager (FTM), under a name so long that it needs a second line".into());
     detail.set_author("Esca-MMC".into());
     detail.set_version("1.26.0".into());
     detail.set_note("use Something Else instead. This one has not been updated since 1.5.".into());
@@ -240,7 +240,7 @@ fn fill(ui: &AppWindow, args: &Args) {
     plan.set_github(2);
     plan.set_enable(1);
     plan.set_nexus(2);
-    ui.global::<WaitingState>().set_name("Content Patcher".into());
+    ui.global::<WaitingState>().set_name("Farm Type Manager (FTM), under a name so long that it needs a second line".into());
 }
 
 fn main() {
