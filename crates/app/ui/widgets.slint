@@ -1,4 +1,4 @@
-import { Theme, Art, Frame } from "theme.slint";
+import { Theme, Motion, Art, Frame } from "theme.slint";
 import { Hub, Dialog } from "hub.slint";
 import { InstallState, Tr } from "text.slint";
 
@@ -213,6 +213,10 @@ export component GameButton inherits Control {
     in property <int> icon-k: 2;
     /// Orange for the main action, parchment otherwise.
     in property <bool> primary: true;
+    /// Percent of a download, drawn as a strip behind the text; negative draws nothing.
+    in property <int> filled: -1;
+    property <float> percent: Math.max(0, root.filled);
+    animate percent { duration: Motion.enter; easing: Motion.ease; }
 
     art: root.primary ? Art.button : Art.bubble;
     plain: root.primary ? Theme.button : Theme.parchment;
@@ -222,7 +226,15 @@ export component GameButton inherits Control {
     preferred-width: Theme.grid(content.preferred-width);
     horizontal-stretch: 0;
 
+    if root.filled >= 0: Rectangle {
+        x: 8px;
+        y: 8px;
+        width: Theme.snap((parent.width - 16px) * root.percent / 100);
+        height: parent.height - 16px;
+        background: Theme.light.with-alpha(0.4);
+    }
     content := HorizontalLayout {
+        y: root.pressed ? 4px : 0px;
         alignment: center;
         padding-left: 16px;
         padding-right: 16px;
@@ -277,6 +289,7 @@ export component ActionButton inherits GameButton {
     text: Tr.state(root.state, root.progress);
     primary: root.state == InstallState.install || root.state == InstallState.update
         || root.state == InstallState.enable || root.state == InstallState.downloading;
+    filled: root.state == InstallState.downloading ? root.progress : -1;
 }
 
 /// Joined buttons of which one is selected.

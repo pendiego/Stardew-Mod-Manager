@@ -131,6 +131,7 @@ export component AppWindow inherits Window {
             width: self.preferred-width;
             text: Tr.play(Hub.smapi-installed, Hub.smapi-progress);
             icon: Art.play;
+            filled: Hub.smapi-progress;
             enabled: Hub.smapi-progress == -2;
             clicked => { Hub.play(); }
         }

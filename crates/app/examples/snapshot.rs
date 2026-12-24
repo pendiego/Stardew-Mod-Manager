@@ -1,8 +1,15 @@
 //! Renders one page to a PNG with sample data, the way the app draws it.
 //!
-//! `cargo run --release --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--bench]`
+//! `cargo run --release --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]`
+//!
+//! `--at` is the milliseconds since the page opened; without it every animation is over.
 
-use std::{path::PathBuf, rc::Rc, time::Instant};
+use std::{
+    cell::Cell,
+    path::PathBuf,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use slint::{
     ComponentHandle, Image, LogicalSize, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel,
@@ -13,15 +20,15 @@ use slint::{
 };
 use stardew_mod_hub::*;
 
-struct Headless(Rc<MinimalSoftwareWindow>, Instant);
+struct Headless(Rc<MinimalSoftwareWindow>, Rc<Cell<Duration>>);
 
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
         Ok(self.0.clone())
     }
 
-    fn duration_since_start(&self) -> std::time::Duration {
-        self.1.elapsed()
+    fn duration_since_start(&self) -> Duration {
+        self.1.get()
     }
 }
 
@@ -32,13 +39,15 @@ struct Args {
     scale: f32,
     lang: String,
     art: bool,
+    at: Duration,
     bench: bool,
 }
 
 fn args() -> Option<Args> {
     let mut args = std::env::args().skip(1);
     let (page, out) = (args.next()?, args.next()?.into());
-    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), art: true, bench: false };
+    let at = Duration::from_secs(10);
+    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), art: true, at, bench: false };
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--size" => {
@@ -49,6 +58,7 @@ fn args() -> Option<Args> {
             "--scale" => a.scale = args.next()?.parse().ok()?,
             "--lang" => a.lang = args.next()?,
             "--no-art" => a.art = false,
+            "--at" => a.at = Duration::from_millis(args.next()?.parse().ok()?),
             "--bench" => a.bench = true,
             _ => return None,
         }
@@ -245,11 +255,12 @@ fn fill(ui: &AppWindow, args: &Args) {
 
 fn main() {
     let Some(args) = args() else {
-        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--bench]");
+        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--bench]");
         std::process::exit(2);
     };
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Headless(window.clone(), Instant::now()))).unwrap();
+    let clock = Rc::new(Cell::new(Duration::ZERO));
+    slint::platform::set_platform(Box::new(Headless(window.clone(), clock.clone()))).unwrap();
 
     let ui = AppWindow::new().unwrap();
     slint::select_bundled_translation(&args.lang).unwrap();
@@ -275,6 +286,9 @@ fn main() {
             renderer.render(&mut frame, size.width as usize);
         });
     };
+    // Animations start here.
+    render();
+    clock.set(args.at);
     // A list settles its row heights and scrollbar after the first pass.
     (0..3).for_each(|_| render());
     if args.bench {

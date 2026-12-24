@@ -1,5 +1,5 @@
 import { ListView } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+import { Theme, Motion } from "theme.slint";
 import { Hub, Dialog, Toast, ToastKind } from "hub.slint";
 import { Title, Body, Panel, Bubble, GameButton, ActionButton, CloseButton, ScrollBar } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
@@ -73,6 +73,11 @@ component Modal inherits Rectangle {
 
     key(event) => { reject }
 
+    /// How much of the way in is left.
+    property <float> left: 1;
+    animate left { duration: Motion.enter; easing: Motion.ease; }
+    init => { self.left = 0; }
+
     background: Theme.ink.with-alpha(0.6);
     // Keeps clicks and the wheel from the page behind; a click outside closes.
     TouchArea {
@@ -81,7 +86,7 @@ component Modal inherits Rectangle {
     }
     Panel {
         x: Math.round((parent.width - self.width) / 2phx) * 1phx;
-        y: Math.round((parent.height - self.height) / 2phx) * 1phx;
+        y: Math.round((parent.height - self.height) / 2phx) * 1phx + Theme.snap(-24px * root.left);
         width: root.box-width;
         height: root.box-height;
         TouchArea { }
@@ -447,6 +452,12 @@ component SteamDialog inherits Modal {
 component ToastView inherits Bubble {
     in property <Toast> toast;
 
+    /// How much of the way in is left.
+    property <float> left: 1;
+    animate left { duration: Motion.enter; easing: Motion.ease; }
+    init => { self.left = 0; }
+
+    x: Theme.snap(56px * self.left);
     width: 520px;
     height: Theme.grid(content.preferred-height);
     accessible-role: text;
@@ -501,8 +512,11 @@ export component Overlays inherits Rectangle {
         width: 520px;
         height: self.preferred-height;
         spacing: 8px;
-        for toast in Hub.toasts: ToastView {
-            toast: toast;
+        for toast in Hub.toasts: Rectangle {
+            height: view.height;
+            view := ToastView {
+                toast: toast;
+            }
         }
     }
 }
