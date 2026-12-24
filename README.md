@@ -29,6 +29,6 @@ GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- -
 - Mod compatibility data: the [SMAPI compatibility list](https://github.com/Pathoschild/SmapiCompatibilityList) by Pathoschild ([MIT](https://github.com/Pathoschild/SmapiCompatibilityList/blob/HEAD/LICENSE)) and the [Stardew Valley Wiki](https://stardewvalleywiki.com/Modding:Mod_compatibility) contributors ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)).
 - Versions SMAPI refuses to load come from [SMAPI's metadata](https://github.com/Pathoschild/SMAPI/blob/HEAD/src/SMAPI.Web/wwwroot/SMAPI.metadata.json) by Pathoschild.
 - Fonts: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Jersey 20](https://github.com/scfried/soft-type-jersey) (OFL 1.1).
-- No game assets are included. The app reads textures from your own copy of the game.
+- Art: [Honeyfield](https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield) by Lowbit Lab Pixel (CC0 1.0). No game assets are included. With the game installed, the app reads its textures and sounds from your own copy.
 
 The code is under the [MIT licence](LICENSE).

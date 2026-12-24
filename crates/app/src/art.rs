@@ -1,4 +1,4 @@
-//! Cuts the interface art out of the user's own game textures.
+//! Cuts the interface art out of the user's own game textures, in place of the free art in ui/art.
 
 use std::{collections::HashMap, path::Path};
 
@@ -17,7 +17,8 @@ pub type Buffer = SharedPixelBuffer<Rgba8Pixel>;
 /// The software renderer steps through a texture in 1/256ths of a pixel, rounded down, so drawing at
 /// 3, 5, 6 or 7 physical pixels per art pixel lands just short of an art pixel's edge and makes the
 /// first one too wide and the last one too narrow. With several pixels per art pixel, moving the
-/// edges by `BIAS` absorbs that error.
+/// edges by `BIAS` absorbs that error. The images in ui/art are stored that way too,
+/// except where two colors meet on a slice edge.
 const DENSITY: u32 = 12;
 const BIAS: u32 = 1;
 
@@ -78,7 +79,7 @@ static PIECES: &[Piece] = &[
     icon(CURSORS, [208, 320, 16, 16], |a, i| a.set_search(i)),
     // The game draws these two on a tab; the empty tab is at 16, 368.
     Piece { clear: Clear::MatchingAt([20, 372]), ..icon(CURSORS, [4, 372, 8, 11], |a, i| a.set_backpack(i)) },
-    Piece { clear: Clear::MatchingAt([19, 372]), ..icon(CURSORS, [99, 372, 10, 10], |a, i| a.set_gamepad(i)) },
+    Piece { clear: Clear::MatchingAt([19, 372]), ..icon(CURSORS, [99, 372, 10, 10], |a, i| a.set_settings(i)) },
     icon(CURSORS, [190, 423, 14, 11], |a, i| a.set_mail(i)),
     // The triangle of a whole button.
     Piece {
@@ -160,7 +161,6 @@ pub fn apply(art: &Art<'_>, pieces: Vec<(&'static Piece, Buffer)>) {
         }
     }
     art.set_density(DENSITY as i32);
-    art.set_loaded(true);
 }
 
 #[cfg(test)]

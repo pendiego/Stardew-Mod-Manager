@@ -1,6 +1,6 @@
 //! Renders one page to a PNG with sample data, the way the app draws it.
 //!
-//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--busy] [--bench]`
+//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--free-art] [--at 60] [--busy] [--bench]`
 //!
 //! `--at` is the milliseconds since the page opened; without it every animation is over.
 //! `--busy` shows the loading states.
@@ -39,7 +39,7 @@ struct Args {
     size: (f32, f32),
     scale: f32,
     lang: String,
-    art: bool,
+    game_art: bool,
     at: Duration,
     busy: bool,
     bench: bool,
@@ -49,7 +49,7 @@ fn args() -> Option<Args> {
     let mut args = std::env::args().skip(1);
     let (page, out) = (args.next()?, args.next()?.into());
     let at = Duration::from_secs(10);
-    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), art: true, at, busy: false, bench: false };
+    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), game_art: true, at, busy: false, bench: false };
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--size" => {
@@ -59,7 +59,7 @@ fn args() -> Option<Args> {
             }
             "--scale" => a.scale = args.next()?.parse().ok()?,
             "--lang" => a.lang = args.next()?,
-            "--no-art" => a.art = false,
+            "--free-art" => a.game_art = false,
             "--at" => a.at = Duration::from_millis(args.next()?.parse().ok()?),
             "--bench" => a.bench = true,
             "--busy" => a.busy = true,
@@ -293,8 +293,8 @@ fn fill(ui: &AppWindow, args: &Args) {
 
 fn set_language_and_art(art: &Art, args: &Args) {
     slint::select_bundled_translation(&args.lang).unwrap();
-    if args.art {
-        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --no-art");
+    if args.game_art {
+        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --free-art");
         let start = Instant::now();
         let pieces = art::load(&dir).unwrap();
         println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
@@ -304,7 +304,7 @@ fn set_language_and_art(art: &Art, args: &Args) {
 
 fn main() {
     let Some(args) = args() else {
-        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--at 60] [--busy] [--bench]");
+        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--free-art] [--at 60] [--busy] [--bench]");
         std::process::exit(2);
     };
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);

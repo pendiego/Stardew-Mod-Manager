@@ -826,7 +826,6 @@ impl State {
         background(
             move || art::load(&dir),
             move |s, pieces| {
-                // Without readable textures the interface keeps its plain style.
                 if let (Some(ui), Ok(pieces), true) = (s.ui.upgrade(), pieces, s.game == Some(from)) {
                     art::apply(&ui.global::<Art>(), pieces);
                 }

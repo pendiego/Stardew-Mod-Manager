@@ -1,6 +1,6 @@
 # Design
 
-The interface should read like a part of Stardew Valley. It uses the game's own textures, cut from the player's copy at run time, and two pixel fonts. Read this before adding a screen.
+The interface should read like a part of Stardew Valley. It uses two pixel fonts and the game's own textures, cut from the player's copy at run time. Without a game it uses similar free art. Read this before adding a screen.
 
 ## The 4px grid
 
@@ -17,12 +17,11 @@ All of them are in `crates/app/ui/theme.slint`.
 |---|---|
 | `Theme.ink` | Text, focus outline, the dim behind a dialog |
 | `Theme.soft` | Secondary text, plain borders |
-| `Theme.parchment` | Panel fill, secondary button |
-| `Theme.slot` | Empty places: unselected tab, scroll track, thumbnail |
-| `Theme.light` | Text field, hover, text on a dark fill |
-| `Theme.button` | Main action, the chosen item |
+| `Theme.slot` | Empty places: scroll track, thumbnail, the window without a sky |
+| `Theme.light` | Hover, text on a dark fill |
+| `Theme.button` | The chosen item, the current step, the outline of a focused text field |
 | `Theme.danger` | Errors and problems |
-| `Theme.ok` | The mark of a `Switch` that is on, without art |
+| `Theme.ok` | Good news, such as an installed SMAPI |
 
 Type: `Theme.size-body` (20px), `Theme.size-title` (24px) and `Theme.size-page` (32px). `Title` is Pixelify Sans bold, for names, headings and button labels. `Body` is Jersey 20, for everything else.
 
@@ -51,7 +50,7 @@ All in `widgets.slint`, except the dialog base.
 | `Banner` | The same across a whole page |
 | `EmptyState` | An empty list: why it is empty and what to do |
 | `ScrollBar` | Goes with a `ListView` or `Flickable`: `offset <=> list.content-y` |
-| `Icon`, `Sprite` | Game art at a whole number of physical pixels |
+| `Icon`, `Sprite` | Art at a whole number of physical pixels |
 
 Anything clickable inherits `Control`, which handles mouse, keyboard focus, Enter and Space, hover, disabled and accessibility. Give it a `label`. Set `modal: true` inside a dialog or a toast, otherwise Tab skips it while a dialog is open. Set `tab-stop: false` in a list that moves with the arrow keys.
 
@@ -59,10 +58,10 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 
 ## Art
 
-- Every widget must work without art (`Art.loaded` is false): frames become plain rectangles and icons disappear. Check with `--no-art`.
+- The art comes from the user's game. Until it is read, and without a game, the interface shows the free art in `ui/art`, credited in `theme.slint`. Check it with `--free-art`. Never commit the game's art.
 - `Icon` and `Sprite` size and place art on whole physical pixels. A plain `Image` does not.
 - Frames use our own nine-slice. Slint's ties the image density to logical pixels, which breaks at 125, 150 and 175%.
-- A new piece goes in `PIECES` in `src/art.rs`, with a property in `global Art`.
+- A new piece goes in `PIECES` in `src/art.rs`, with a property in `global Art` and a free image in `ui/art` as its default. Those are stored at 12 pixels per art pixel, with every edge moved one pixel up and left (`BIAS` in `src/art.rs`). Where two colors meet on a slice edge of a frame, leave that edge unmoved, because stretching turns the stray pixel into a band.
 
 ## Motion
 
@@ -118,4 +117,4 @@ It only reads what is written. Computed sizes are on you: use `Theme.grid` and `
 cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- gallery gallery.png
 ```
 
-`--scale 1.5`, `--lang pt` and `--no-art` work here as for every other page. Without `--no-art` the game must be installed.
+`--scale 1.5`, `--lang pt` and `--free-art` work here as for every other page. Without `--free-art` the game must be installed.

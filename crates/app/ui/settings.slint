@@ -309,7 +309,7 @@ component AboutSection inherits Section {
     name: @tr("About");
     AppCard { }
     RowFrame {
-        height: 160px;
+        height: 192px;
         VerticalLayout {
             padding: 20px;
             padding-top: 16px;
@@ -322,6 +322,7 @@ component AboutSection inherits Section {
             for credit in [
                 { text: "SMAPI compatibility list, Pathoschild (MIT)", url: "https://github.com/Pathoschild/SmapiCompatibilityList" },
                 { text: "Stardew Valley Wiki (CC BY-NC-SA 3.0)", url: "https://stardewvalleywiki.com/Modding:Mod_compatibility" },
+                { text: "Honeyfield, Lowbit Lab Pixel (CC0 1.0)", url: "https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield" },
                 { text: "Pixelify Sans, Jersey 20 (OFL 1.1)", url: "https://github.com/eifetx/Pixelify-Sans" },
             ]: Link {
                 text: credit.text;
@@ -338,7 +339,7 @@ component AboutSection inherits Section {
             spacing: 8px;
             Body {
                 wrap: word-wrap;
-                text: @tr("The art and the sounds come from your own copy of the game.");
+                text: @tr("With the game installed, the art and the sounds come from your own copy.");
             }
             Body {
                 wrap: word-wrap;

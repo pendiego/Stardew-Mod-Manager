@@ -432,8 +432,8 @@ msgstr "O Stardew Valley não está nessa pasta."
 msgid "This copy of Stardew Valley is too old. Mods need version 1.6.14 or newer."
 msgstr "Essa cópia do Stardew Valley é antiga demais. Os mods precisam da versão 1.6.14 ou mais nova."
 
-msgid "The art and the sounds come from your own copy of the game."
-msgstr "A arte e os sons vêm da sua própria cópia do jogo."
+msgid "With the game installed, the art and the sounds come from your own copy."
+msgstr "Com o jogo instalado, a arte e os sons vêm da sua própria cópia."
 
 msgid "The download arrived damaged. Try again."
 msgstr "O download chegou com defeito. Tente de novo."

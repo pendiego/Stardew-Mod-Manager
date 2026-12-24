@@ -70,7 +70,7 @@ export component AppWindow inherits Window {
     default-font-size: Theme.size-body;
     forward-focus: shortcuts;
 
-    if Art.loaded: Image {
+    if Art.sky.width > 0: Image {
         // Covers the window at a whole number of physical pixels per art pixel.
         property <length> unit: Math.ceil(Math.max(root.width / (self.source.width * 1phx), root.height / (self.source.height * 1phx))) * 1phx;
         x: Math.round((root.width - self.width) / 2phx) * 1phx;
@@ -131,7 +131,7 @@ export component AppWindow inherits Window {
             PageTab { page: Page.explore; compact: root.width < 1100px; text: @tr("Explore"); icon: Art.search; icon-k: 2; }
             PageTab { page: Page.installed; compact: root.width < 1100px; text: @tr("tab" => "Installed"); icon: Art.backpack; }
             PageTab { page: Page.updates; compact: root.width < 1100px; text: Hub.update-count > 0 ? @tr("Updates ({})", Hub.update-count) : @tr("Updates"); icon: Art.mail; }
-            PageTab { page: Page.settings; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.gamepad; }
+            PageTab { page: Page.settings; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.settings; }
         }
 
         if !Hub.setup: GameButton {

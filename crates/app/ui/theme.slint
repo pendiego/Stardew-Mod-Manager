@@ -6,7 +6,6 @@ import "fonts/Jersey20-Regular.ttf";
 export global Theme {
     out property <color> ink: #45121c;
     out property <color> soft: #833604;
-    out property <color> parchment: #ffd284;
     out property <color> slot: #dea96b;
     out property <color> light: #ffe6b3;
     out property <color> button: #fa9305;
@@ -54,31 +53,32 @@ export struct Frame {
     left: int,
 }
 
-// Images cut from the game's textures by src/art.rs. Without them (`loaded` is false)
-// the widgets draw plain rectangles and hide icons.
+// src/art.rs replaces these with pieces of the user's own game. Until then, and without a game,
+// they come from Honeyfield by Lowbit Lab Pixel (CC0 1.0), except search, backpack, mail, play and
+// alert, drawn for the app.
 export global Art {
-    in property <bool> loaded;
     /// Image pixels per art pixel, except in `sky`.
-    in property <int> density: 1;
+    in property <int> density: 12;
 
-    in property <Frame> frame;
-    in property <Frame> row;
-    in property <Frame> button;
-    in property <Frame> tab;
-    in property <Frame> bubble;
-    in property <Frame> field;
+    in property <Frame> frame: { image: @image-url("art/frame.png"), top: 6, right: 6, bottom: 6, left: 6 };
+    in property <Frame> row: { image: @image-url("art/row.png"), top: 5, right: 5, bottom: 5, left: 5 };
+    in property <Frame> button: { image: @image-url("art/button.png"), top: 5, right: 5, bottom: 5, left: 5 };
+    in property <Frame> tab: { image: @image-url("art/tab.png"), top: 4, right: 4, bottom: 2, left: 4 };
+    in property <Frame> bubble: { image: @image-url("art/bubble.png"), top: 4, right: 4, bottom: 4, left: 4 };
+    in property <Frame> field: { image: @image-url("art/field.png"), top: 4, right: 4, bottom: 4, left: 4 };
 
-    in property <image> search;
-    in property <image> backpack;
-    in property <image> mail;
-    in property <image> gamepad;
-    in property <image> play;
-    in property <image> check-off;
-    in property <image> check-on;
-    in property <image> arrow-up;
-    in property <image> arrow-down;
-    in property <image> scroll-thumb;
-    in property <image> alert;
+    in property <image> search: @image-url("art/search.png");
+    in property <image> backpack: @image-url("art/backpack.png");
+    in property <image> mail: @image-url("art/mail.png");
+    in property <image> settings: @image-url("art/settings.png");
+    in property <image> play: @image-url("art/play.png");
+    in property <image> check-off: @image-url("art/check-off.png");
+    in property <image> check-on: @image-url("art/check-on.png");
+    in property <image> arrow-up: @image-url("art/arrow-up.png");
+    in property <image> arrow-down: @image-url("art/arrow-down.png");
+    in property <image> scroll-thumb: @image-url("art/scroll-thumb.png");
+    in property <image> alert: @image-url("art/alert.png");
 
+    /// Empty until the game's own is read.
     in property <image> sky;
 }
