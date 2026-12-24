@@ -104,7 +104,7 @@ component SiteRow inherits HorizontalLayout {
     VerticalLayout {
         horizontal-stretch: 1;
         Title {
-            font-size: 20px;
+            font-size: Theme.size-body;
             text: root.site + (root.version != "" ? " " + root.version : "") + (root.recommended ? "  ·  " + @tr("recommended") : "");
         }
         Body {
@@ -148,7 +148,7 @@ component DetailDialog inherits Modal {
                 spacing: 4px;
                 Title {
                     text: DetailState.name;
-                    font-size: 24px;
+                    font-size: Theme.size-title;
                     wrap: word-wrap;
                     max-height: 60px;
                 }
@@ -300,7 +300,7 @@ component PlanDialog inherits Modal {
                         spacing: 12px;
                         Title {
                             text: row.name;
-                            font-size: 20px;
+                            font-size: Theme.size-body;
                             horizontal-stretch: 1;
                         }
                         if row.kind != PlanKind.nexus: Body {
@@ -363,7 +363,7 @@ component WaitingDialog inherits Modal {
         }
         Body {
             vertical-stretch: 1;
-            font-size: 24px;
+            font-size: Theme.size-title;
             wrap: word-wrap;
             vertical-alignment: top;
             text: @tr("Click Manual download, then Slow download on the Nexus page. I'll install the file as soon as it arrives.")
@@ -413,7 +413,7 @@ component SteamDialog inherits Modal {
         }
         Body {
             vertical-stretch: 1;
-            font-size: 24px;
+            font-size: Theme.size-title;
             wrap: word-wrap;
             vertical-alignment: top;
             text: @tr("I'll close Steam, change Stardew Valley's launch options and open it again. Downloads pause and resume afterwards.");

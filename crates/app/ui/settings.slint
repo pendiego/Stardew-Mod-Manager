@@ -46,7 +46,7 @@ component Card inherits RowFrame {
             Title {
                 height: 28px;
                 text: root.name;
-                font-size: 20px;
+                font-size: Theme.size-body;
             }
             if root.value != "": Body {
                 color: Theme.soft;
@@ -72,7 +72,7 @@ component Section inherits VerticalLayout {
     Title {
         height: 40px;
         text: root.name;
-        font-size: 32px;
+        font-size: Theme.size-page;
     }
     @children
 }
@@ -86,7 +86,7 @@ component SteamCard inherits RowFrame {
         Title {
             height: 28px;
             text: "Steam";
-            font-size: 20px;
+            font-size: Theme.size-body;
         }
         Body {
             height: 32px;
@@ -286,12 +286,12 @@ export component FirstRun inherits Rectangle {
             text: @tr("Where is Stardew Valley?");
             font-family: Theme.title-font;
             font-weight: 700;
-            font-size: 32px;
+            font-size: Theme.size-page;
             horizontal-alignment: center;
         }
         Body {
             text: @tr("I need the game folder to install mods. It is the one with \"Stardew Valley.dll\" in it.");
-            font-size: 24px;
+            font-size: Theme.size-title;
             wrap: word-wrap;
             horizontal-alignment: center;
         }

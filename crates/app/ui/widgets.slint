@@ -6,7 +6,7 @@ export component Title inherits Text {
     color: Theme.ink;
     font-family: Theme.title-font;
     font-weight: 700;
-    font-size: 24px;
+    font-size: Theme.size-title;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -14,7 +14,7 @@ export component Title inherits Text {
 export component Body inherits Text {
     color: Theme.ink;
     font-family: Theme.body-font;
-    font-size: 20px;
+    font-size: Theme.size-body;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -232,7 +232,7 @@ export component GameButton inherits Control {
         }
         Title {
             text: root.text;
-            font-size: 20px;
+            font-size: Theme.size-body;
             overflow: clip;
         }
     }
@@ -391,7 +391,7 @@ export component Tab inherits Control {
         }
         Title {
             text: root.text;
-            font-size: 20px;
+            font-size: Theme.size-body;
             overflow: clip;
         }
     }
@@ -450,7 +450,7 @@ export component Field inherits Rectangle {
                     height: 100%;
                     color: Theme.ink;
                     font-family: Theme.body-font;
-                    font-size: 20px;
+                    font-size: Theme.size-body;
                     vertical-alignment: center;
                     single-line: true;
                     enabled: Hub.dialog == Dialog.none;
@@ -567,7 +567,7 @@ export component EmptyState inherits VerticalLayout {
     spacing: 16px;
     Body {
         text: root.text;
-        font-size: 24px;
+        font-size: Theme.size-title;
         horizontal-alignment: center;
         wrap: word-wrap;
     }

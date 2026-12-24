@@ -16,10 +16,29 @@ export global Theme {
     out property <string> title-font: "Pixelify Sans";
     out property <string> body-font: "Jersey 20";
 
+    out property <length> size-body: 20px;
+    out property <length> size-title: 24px;
+    out property <length> size-page: 32px;
+
     /// Rounds up to the 4px grid. For sizes that depend on text.
     public pure function grid(size: length) -> length {
         return Math.ceil(size / 4px) * 4px;
     }
+
+    /// Rounds to the 4px grid. For positions that move.
+    public pure function snap(at: length) -> length {
+        return Math.round(at / 4px) * 4px;
+    }
+}
+
+export global Motion {
+    /// Feedback to a click or a key.
+    out property <duration> quick: 120ms;
+    /// Something appears.
+    out property <duration> enter: 200ms;
+    /// One step gives way to the next.
+    out property <duration> step: 240ms;
+    out property <easing> ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /// A nine-slice image; the borders are in art pixels.
