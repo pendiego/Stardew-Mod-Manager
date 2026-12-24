@@ -11,7 +11,6 @@ pub fn is_game_dir(dir: &Path) -> bool {
     dir.join("Stardew Valley.dll").is_file()
 }
 
-/// The Steam folder and the game folder it installed.
 pub(crate) fn steam_dirs() -> Option<(PathBuf, PathBuf)> {
     let steam = steamlocate::SteamDir::locate().ok()?;
     let (app, library) = steam.find_app(413150).ok()??;

@@ -14,7 +14,6 @@ component WindowButton inherits TouchArea {
     if root.has-hover: Rectangle {
         background: root.hover;
     }
-    // The window's border covers the top 4px.
     Rectangle {
         x: 16px;
         y: 12px;
@@ -24,7 +23,6 @@ component WindowButton inherits TouchArea {
     }
 }
 
-/// Replaces the system's title bar. The glyphs are drawn here, so it works without the game's art.
 export component TitleBar inherits Rectangle {
     in property <bool> maximized;
     callback minimize();

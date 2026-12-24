@@ -27,7 +27,6 @@ export global DetailState {
     in property <int> progress;
 
     callback act();
-    callback install-github();
     callback use-nexus();
     callback open-nexus();
     callback open-github();
@@ -90,7 +89,6 @@ component Modal inherits Rectangle {
     }
 }
 
-/// One of the two sites that have the mod.
 component SiteRow inherits HorizontalLayout {
     in property <string> site;
     in property <string> version;
@@ -212,7 +210,7 @@ component DetailDialog inherits Modal {
                 recommended: !DetailState.nexus-newer;
                 how: @tr("I download and install it.");
                 action: @tr("Install");
-                clicked => { DetailState.install-github(); }
+                clicked => { DetailState.act(); }
             }
             SiteRow {
                 site: "Nexus";

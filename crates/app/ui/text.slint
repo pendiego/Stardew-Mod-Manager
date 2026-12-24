@@ -101,7 +101,6 @@ export global Tr {
         return @tr("{} downloads", count);
     }
 
-    /// Headers over the categories.
     public pure function group(name: string) -> string {
         if name == "Playing" { return @tr("Playing"); }
         if name == "Looks" { return @tr("Looks"); }

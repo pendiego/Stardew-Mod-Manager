@@ -40,7 +40,6 @@ pub struct Entry {
     pub summary: String,
     pub author: String,
     pub version: String,
-    /// Of the release that one click installs.
     pub github_version: Option<String>,
     pub nexus_version: Option<String>,
     pub downloads: u64,
@@ -49,7 +48,6 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// The user can get it from GitHub or from Nexus.
     pub fn both(&self) -> bool {
         self.nexus.is_some_and(|page| page != SMAPI_PAGE) && !self.roots.is_empty()
     }
@@ -135,7 +133,6 @@ impl Catalog {
         found.into_iter().map(|(entry, _, _)| entry).collect()
     }
 
-    /// The releases that no list of Nexus pages would show.
     pub fn github_only(&self, query: &Query, meta: &HashMap<u32, NexusMod>) -> Vec<Entry> {
         let mut found = self.github(query, meta);
         found.retain(|entry| entry.nexus.is_none());

@@ -12,7 +12,6 @@ export struct ModRow {
     /// Zero when unknown.
     downloads: int,
     category: string,
-    /// On GitHub and on Nexus.
     both: bool,
     /// 112x72 logical pixels, or empty.
     thumb: image,
@@ -23,7 +22,6 @@ export struct ModRow {
 export global ExploreState {
     in property <[ModRow]> rows;
     in-out property <string> search;
-    /// Only what installs without a visit to Nexus.
     in-out property <bool> one-click;
     in-out property <int> sort;
     /// Nexus name, empty for all.
@@ -80,7 +78,6 @@ export global ExploreState {
 
 component ModRowView inherits Control {
     in property <ModRow> mod;
-    /// No room next to the name.
     in property <bool> compact;
     property <string> sites: "GitHub + Nexus";
     callback act();
@@ -160,7 +157,6 @@ export component Explore inherits Rectangle {
     property <int> find: Hub.find;
     changed find => { search.focus(); }
 
-    /// Entry above (-1) or below (1) that is not a header.
     pure function neighbour(index: int, step: int) -> int {
         return ExploreState.categories[index + step].header ? index + 2 * step : index + step;
     }

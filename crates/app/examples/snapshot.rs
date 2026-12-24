@@ -120,7 +120,6 @@ fn fill(ui: &AppWindow, args: &Args) {
         "plan" => (Page::Explore, Dialog::Plan),
         "waiting" => (Page::Explore, Dialog::Waiting),
         "steam" => (Page::Explore, Dialog::Steam),
-        // The user said "not now".
         "steam-pending" => (Page::Installed, Dialog::None),
         "firstrun" => {
             hub.set_needs_game(true);

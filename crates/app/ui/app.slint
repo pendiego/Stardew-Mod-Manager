@@ -98,7 +98,7 @@ export component AppWindow inherits Window {
         }
         capture-key-pressed(event) => {
             if event.text == Key.Tab || event.text == Key.Backtab {
-                Hub.keyboard = true;
+                Hub.focus-visible = true;
             }
             reject
         }
@@ -165,7 +165,6 @@ export component AppWindow inherits Window {
         }
     }
 
-    // After the overlays, so the window can be moved and closed while a dialog is open.
     TitleBar {
         y: 0px;
         maximized: root.maximized;

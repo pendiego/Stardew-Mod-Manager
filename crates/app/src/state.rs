@@ -22,14 +22,16 @@ use hub_core::{
     mods::{self, InstalledMod},
     nexus::{self, NexusMod, Query, Sort},
     smapi::{self, Source, Update},
-    steam, version,
+    steam::{self, Setup},
+    version,
     watch::{self, Watcher},
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::{
     AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow, InstalledState, ModRow,
-    Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
+    Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind, UpdateRow, UpdatesState,
+    WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
@@ -50,7 +52,6 @@ struct State {
     game_version: String,
     smapi: Option<String>,
     installed: Vec<InstalledMod>,
-    /// Whether Steam opens SMAPI; `None` when the game is not from Steam.
     steam: Option<bool>,
     steam_busy: bool,
 
@@ -122,13 +123,11 @@ enum Open {
         plan: InstallPlan,
     },
     Waiting(u32),
-    /// Asks to close Steam.
-    Steam,
+    ConfirmSteamClose,
 }
 
-/// What to do about an open Steam.
 #[derive(Clone, Copy, PartialEq)]
-enum IfOpen {
+enum IfSteamRunning {
     Ask,
     Close,
     Leave,
@@ -392,11 +391,11 @@ fn connect(ui: &AppWindow, state: &State) {
     hub.on_install_smapi(|| act(State::install_smapi));
     hub.on_setup_steam(|| {
         act(|s| {
-            let confirmed = matches!(s.open, Open::Steam);
+            let confirmed = matches!(s.open, Open::ConfirmSteamClose);
             if confirmed {
                 s.open = Open::None;
             }
-            s.setup_steam(if confirmed { IfOpen::Close } else { IfOpen::Ask });
+            s.setup_steam(if confirmed { IfSteamRunning::Close } else { IfSteamRunning::Ask });
         })
     });
     hub.on_detect_game(|| {
@@ -450,13 +449,6 @@ fn connect(ui: &AppWindow, state: &State) {
             if let Open::Detail(detail) = &s.open {
                 let entry = detail.entry.clone();
                 s.act_on(&entry, true);
-            }
-        })
-    });
-    detail.on_install_github(|| {
-        act(|s| {
-            if let Open::Detail(detail) = &s.open {
-                s.propose(detail.entry.roots.iter().map(|id| want(id, None)).collect(), false);
             }
         })
     });
@@ -690,7 +682,6 @@ impl State {
         if page == Page::Settings {
             self.measure();
         }
-        // The user may have changed the folder or Steam by hand.
         if let (Page::Installed | Page::Settings, Some(game)) = (page, self.game.clone()) {
             background(move || Disk::read(game), Self::set_disk);
         }
@@ -723,46 +714,42 @@ impl State {
             |s, result| {
                 s.jobs.remove(SMAPI);
                 match result {
-                    Ok(()) => s.setup_steam(IfOpen::Leave),
+                    Ok(()) => s.setup_steam(IfSteamRunning::Leave),
                     Err(e) => s.fail(e),
                 }
             },
         );
     }
 
-    /// Makes Steam's Play button open SMAPI. Not an operation on the game folder, and Steam can
-    /// take long to close, so it does not hold up the queue.
-    fn setup_steam(&mut self, if_open: IfOpen) {
+    fn setup_steam(&mut self, if_running: IfSteamRunning) {
         let Some(game) = self.game.clone() else { return };
         if self.smapi.is_none() || self.steam != Some(false) || std::mem::replace(&mut self.steam_busy, true) {
             return;
         }
         let from = game.clone();
+        let close_within = (if_running == IfSteamRunning::Close).then_some(Duration::from_secs(60));
         background(
             move || {
-                let dir = steam::dir_for(&game)?;
-                let client = steam::System(dir.clone());
-                if if_open != IfOpen::Close && steam::Client::running(&client) {
-                    return None;
-                }
-                let exe = game.join(game::SMAPI_EXE);
-                let result = steam::setup(&steam::configs(&dir), &exe, &client, Duration::from_secs(60));
-                Some((result, steam_ready(&game)))
-            },
-            move |s, done| {
-                s.steam_busy = false;
-                let Some((result, ready)) = done else {
-                    if if_open == IfOpen::Ask && matches!(s.open, Open::None) {
-                        s.open = Open::Steam;
+                let result = match steam::dir_for(&game) {
+                    Some(dir) => {
+                        let (configs, exe) = (steam::configs(&dir), game.join(game::SMAPI_EXE));
+                        steam::setup(&configs, &exe, &steam::System(dir), close_within)
                     }
-                    return;
+                    None => Ok(Setup::Unchanged),
                 };
+                (result, steam_ready(&game))
+            },
+            move |s, (result, ready)| {
+                s.steam_busy = false;
                 if s.game == Some(from) {
                     s.steam = ready;
                 }
                 match result {
-                    Ok(true) => s.toast(ToastKind::Steam, "", String::new(), 1, Vec::new()),
-                    Ok(false) => {}
+                    Ok(Setup::Changed) => s.toast(ToastKind::Steam, "", String::new(), 1, Vec::new()),
+                    Ok(Setup::SteamOpen) if if_running == IfSteamRunning::Ask && matches!(s.open, Open::None) => {
+                        s.open = Open::ConfirmSteamClose;
+                    }
+                    Ok(Setup::SteamOpen | Setup::Unchanged) => {}
                     Err(e) => s.fail(e),
                 }
             },
@@ -841,7 +828,7 @@ impl State {
                 s.meta_failed = result.is_err();
                 if let Ok(found) = result {
                     s.meta = found.into_iter().map(|m| (m.id, m)).collect();
-                    if !s.on_nexus() || s.offline() {
+                    if !s.on_nexus() || s.showing_index_fallback() {
                         s.list_index();
                     }
                 }
@@ -872,13 +859,11 @@ impl State {
         );
     }
 
-    /// Explore shows all of Nexus, not only the one-click mods.
     fn on_nexus(&self) -> bool {
         self.ui.upgrade().is_some_and(|ui| !ui.global::<ExploreState>().get_one_click())
     }
 
-    /// Nexus did not answer, so its list shows what the index has.
-    fn offline(&self) -> bool {
+    fn showing_index_fallback(&self) -> bool {
         self.list_failed && !self.entries.iter().any(|e| e.whole_page)
     }
 
@@ -909,10 +894,9 @@ impl State {
         self.search_timer.stop();
         self.generation += 1;
         self.loading = false;
-        let offline = self.offline();
-        // The warning stays until Nexus answers.
-        self.list_failed = offline && self.on_nexus();
-        if !self.on_nexus() || offline {
+        let showing_index_fallback = self.showing_index_fallback();
+        self.list_failed = showing_index_fallback && self.on_nexus();
+        if !self.on_nexus() || showing_index_fallback {
             self.list_index();
         } else {
             // Old rows stay until the answer, except those of the other list.
@@ -1060,7 +1044,6 @@ impl State {
                 let roots = self.copies(entry).map(|m| want(&m.id, None)).collect();
                 self.propose(roots, false);
             }
-            // There is a choice to make.
             InstallState::Install if !in_dialog && entry.nexus_is_newer() => self.show_detail(entry.clone()),
             InstallState::Install => self.propose(entry.roots.iter().map(|id| want(id, None)).collect(), false),
             InstallState::Incompatible if in_dialog => {
@@ -1548,7 +1531,7 @@ impl State {
                 ui.global::<WaitingState>().set_name(name.into());
                 Dialog::Waiting
             }
-            Open::Steam => Dialog::Steam,
+            Open::ConfirmSteamClose => Dialog::Steam,
         };
         ui.global::<Hub>().set_dialog(dialog);
     }

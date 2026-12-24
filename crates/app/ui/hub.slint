@@ -34,8 +34,7 @@ export global Hub {
     in property <[Toast]> toasts;
     /// Counts Ctrl+F presses; the page's search field takes the focus.
     in-out property <int> find;
-    /// The user moves the focus with Tab, so it is outlined. A click turns this off.
-    in-out property <bool> keyboard;
+    in-out property <bool> focus-visible;
 
     callback page-changed();
     callback play();

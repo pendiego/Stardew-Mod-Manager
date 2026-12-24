@@ -14,16 +14,14 @@ use std::{
 
 use crate::{Error, Result, game};
 
-/// Steam folder to use instead of the real one, for any game folder. No Steam runs from it.
-const OVERRIDE: &str = "STARDEW_HUB_STEAM";
-/// Where the apps are in `localconfig.vdf`.
+const STEAM_DIR_OVERRIDE: &str = "STARDEW_HUB_STEAM";
 const APPS: [&str; 5] = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"];
 const APP: &str = "413150";
 const KEY: &str = "LaunchOptions";
 
 /// The Steam folder, when `game` is the copy that Steam installed.
 pub fn dir_for(game: &Path) -> Option<PathBuf> {
-    if let Some(dir) = std::env::var_os(OVERRIDE) {
+    if let Some(dir) = std::env::var_os(STEAM_DIR_OVERRIDE) {
         return Some(dir.into());
     }
     let (steam, installed) = game::steam_dirs()?;
@@ -52,13 +50,9 @@ pub fn configs(steam: &Path) -> Vec<PathBuf> {
     with_game
 }
 
-/// Byte positions in a `localconfig.vdf`.
 struct Place {
-    /// After the `{` of the apps.
     apps: usize,
-    /// After the `{` of the game.
     app: Option<usize>,
-    /// Launch options of the game, without the quotes.
     value: Option<Range<usize>>,
 }
 
@@ -70,7 +64,6 @@ fn is_game(blocks: &[&str]) -> bool {
     blocks.split_last().is_some_and(|(last, apps)| *last == APP && is_apps(apps))
 }
 
-/// `None` when there are no apps or the braces do not match.
 fn find(vdf: &str) -> Option<Place> {
     let bytes = vdf.as_bytes();
     let (mut apps, mut app, mut value) = (None, None, None);
@@ -182,7 +175,6 @@ pub fn merged(existing: &str, exe: &Path) -> String {
     if let Some(name) = existing.to_ascii_lowercase().find(&game::SMAPI_EXE.to_ascii_lowercase()) {
         let end = name + game::SMAPI_EXE.len();
         let before = &existing[..name];
-        // An odd number of quotes before it: the path is inside a pair.
         let (start, end) = if before.matches('"').count() % 2 == 1 {
             (before.rfind('"').unwrap_or(0), end + usize::from(existing[end..].starts_with('"')))
         } else {
@@ -218,7 +210,7 @@ pub struct System(pub PathBuf);
 
 impl System {
     fn overridden() -> bool {
-        std::env::var_os(OVERRIDE).is_some()
+        std::env::var_os(STEAM_DIR_OVERRIDE).is_some()
     }
 
     fn steam(&self, args: &[&str]) -> Result<()> {
@@ -227,7 +219,6 @@ impl System {
     }
 }
 
-/// A command without a console window.
 fn quiet(program: impl AsRef<std::ffi::OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
@@ -265,8 +256,7 @@ fn failed(e: impl ToString) -> Error {
     Error::new("steam_config", e.to_string())
 }
 
-/// The file and what should be in it, or `None` when it is right already.
-fn change(file: &Path, exe: &Path) -> Result<Option<String>> {
+fn updated_config(file: &Path, exe: &Path) -> Result<Option<String>> {
     let vdf = String::from_utf8(fs::read(file).map_err(failed)?).map_err(failed)?;
     let old = launch_options(&vdf).unwrap_or_default();
     let new = merged(&old, exe);
@@ -277,7 +267,7 @@ fn change(file: &Path, exe: &Path) -> Result<Option<String>> {
 }
 
 fn write(file: &Path, exe: &Path) -> Result<()> {
-    let Some(vdf) = change(file, exe)? else { return Ok(()) };
+    let Some(vdf) = updated_config(file, exe)? else { return Ok(()) };
     fs::copy(file, file.with_extension("vdf.hub-backup")).map_err(failed)?;
     let temp = file.with_extension("vdf.hub-tmp");
     fs::write(&temp, &vdf).and_then(|()| fs::rename(&temp, file)).map_err(failed)?;
@@ -287,24 +277,33 @@ fn write(file: &Path, exe: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Closes Steam for up to `wait`, writes the launch options and opens it again. False when
-/// everything was right already.
-pub fn setup(configs: &[PathBuf], exe: &Path, client: &dyn Client, wait: Duration) -> Result<bool> {
+#[derive(Debug, PartialEq, Eq)]
+pub enum Setup {
+    Unchanged,
+    Changed,
+    /// Nothing was written: Steam is open and may not be closed.
+    SteamOpen,
+}
+
+/// Writes the launch options. An open Steam is closed and opened again only when `close_within`
+/// says how long that may take.
+pub fn setup(configs: &[PathBuf], exe: &Path, client: &dyn Client, close_within: Option<Duration>) -> Result<Setup> {
     if configs.is_empty() {
         return Err(failed("localconfig.vdf"));
     }
     let mut pending = false;
     for file in configs {
-        pending |= change(file, exe)?.is_some();
+        pending |= updated_config(file, exe)?.is_some();
     }
     if !pending {
-        return Ok(false);
-    }
-    if client.playing() {
-        return Err(Error::new("steam_game", ""));
+        return Ok(Setup::Unchanged);
     }
     let was_running = client.running();
     if was_running {
+        let Some(wait) = close_within else { return Ok(Setup::SteamOpen) };
+        if client.playing() {
+            return Err(Error::new("steam_game", ""));
+        }
         client.shutdown().map_err(|e| Error::new("steam_running", e.detail))?;
         let start = Instant::now();
         while client.running() {
@@ -318,7 +317,7 @@ pub fn setup(configs: &[PathBuf], exe: &Path, client: &dyn Client, wait: Duratio
     if was_running {
         client.start().map_err(failed)?;
     }
-    result.map(|()| true)
+    result.map(|()| Setup::Changed)
 }
 
 #[cfg(test)]
@@ -329,7 +328,6 @@ mod tests {
 
     const EXE: &str = "D:\\Games\\Stardew Valley\\StardewModdingAPI.exe";
 
-    /// `game` goes into the apps. Both decoys have the game's ID.
     fn vdf(game: &str) -> String {
         format!(
             "\"UserLocalConfigStore\"\n{{\n\t\"Decoy\"\n\t{{\n\t\t\"apps\"\n\t\t{{\n\t\t\t\"413150\"\n\t\t\t{{\n\t\t\t\t\"LaunchOptions\"\t\t\"no\"\n\t\t\t}}\n\t\t}}\n\t}}\n\
@@ -391,8 +389,7 @@ mod tests {
         running: Cell<bool>,
         playing: bool,
         stubborn: bool,
-        /// Damaged as Steam closes, as if the disk failed.
-        ruin: Option<PathBuf>,
+        corrupt_on_shutdown: Option<PathBuf>,
         calls: RefCell<Vec<&'static str>>,
     }
 
@@ -406,7 +403,7 @@ mod tests {
         fn shutdown(&self) -> Result<()> {
             self.calls.borrow_mut().push("shutdown");
             self.running.set(self.stubborn);
-            if let Some(file) = &self.ruin {
+            if let Some(file) = &self.corrupt_on_shutdown {
                 fs::write(file, b"\xff").unwrap();
             }
             Ok(())
@@ -424,8 +421,8 @@ mod tests {
         dir.join("localconfig.vdf")
     }
 
-    fn run(file: &Path, client: &Fake) -> std::result::Result<bool, &'static str> {
-        setup(&[file.to_owned()], Path::new(EXE), client, Duration::ZERO).map_err(|e| e.code)
+    fn run(file: &Path, client: &Fake) -> std::result::Result<Setup, &'static str> {
+        setup(&[file.to_owned()], Path::new(EXE), client, Some(Duration::ZERO)).map_err(|e| e.code)
     }
 
     #[test]
@@ -434,14 +431,13 @@ mod tests {
         let file = account(dir.path(), "1", &game(""));
         let client = Fake { running: Cell::new(true), ..Fake::default() };
         assert!(!configured(std::slice::from_ref(&file), Path::new(EXE)));
-        assert_eq!(run(&file, &client), Ok(true));
+        assert_eq!(run(&file, &client), Ok(Setup::Changed));
         assert_eq!(*client.calls.borrow(), ["shutdown", "start"]);
         assert!(configured(std::slice::from_ref(&file), Path::new(EXE)));
         assert_eq!(fs::read_to_string(file.with_extension("vdf.hub-backup")).unwrap(), game(""));
 
-        // Right already: Steam stays as it is.
         let client = Fake { running: Cell::new(true), ..Fake::default() };
-        assert_eq!(run(&file, &client), Ok(false));
+        assert_eq!(run(&file, &client), Ok(Setup::Unchanged));
         assert!(client.calls.borrow().is_empty());
     }
 
@@ -457,9 +453,27 @@ mod tests {
         assert_eq!(run(&file, &client), Err("steam_running"));
         assert_eq!(fs::read_to_string(&file).unwrap(), game(""));
 
-        let client = Fake { running: Cell::new(true), ruin: Some(file.clone()), ..Fake::default() };
+        let client = Fake { running: Cell::new(true), corrupt_on_shutdown: Some(file.clone()), ..Fake::default() };
         assert_eq!(run(&file, &client), Err("steam_config"));
         assert_eq!(*client.calls.borrow(), ["shutdown", "start"]);
+    }
+
+    #[test]
+    fn setup_never_closes_steam_without_permission() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = account(dir.path(), "1", &game(""));
+        let without_permission =
+            |client: &Fake| setup(std::slice::from_ref(&file), Path::new(EXE), client, None).unwrap();
+
+        let client = Fake::default();
+        client.running.set(true);
+        assert_eq!(without_permission(&client), Setup::SteamOpen);
+        assert!(client.calls.borrow().is_empty());
+        assert_eq!(fs::read_to_string(&file).unwrap(), game(""));
+
+        client.running.set(false);
+        assert_eq!(without_permission(&client), Setup::Changed);
+        assert!(client.calls.borrow().is_empty());
     }
 
     #[test]
@@ -475,9 +489,8 @@ mod tests {
         assert_eq!(configs(dir.path()), [owner]);
     }
 
-    /// `STEAM_VDF` is a copy of a real file.
     #[test]
-    #[ignore]
+    #[ignore = "set STEAM_VDF to a copy of a real localconfig.vdf"]
     fn edits_a_real_config() {
         let old = fs::read_to_string(std::env::var("STEAM_VDF").unwrap()).unwrap();
         let options = merged(&launch_options(&old).unwrap_or_default(), Path::new(EXE));

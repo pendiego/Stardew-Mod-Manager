@@ -32,12 +32,10 @@ pub struct Piece {
     set: Set,
 }
 
-/// Pixels of a piece that become transparent: the background it was drawn on.
 #[derive(Clone, Copy)]
 enum Clear {
     None,
-    /// Those equal to the ones at the same place in the same-sized rectangle at x, y.
-    Same([u32; 2]),
+    MatchingAt([u32; 2]),
     Colors(&'static [[u8; 3]]),
 }
 
@@ -79,8 +77,8 @@ static PIECES: &[Piece] = &[
     },
     icon(CURSORS, [208, 320, 16, 16], |a, i| a.set_search(i)),
     // The game draws these two on a tab; the empty tab is at 16, 368.
-    Piece { clear: Clear::Same([20, 372]), ..icon(CURSORS, [4, 372, 8, 11], |a, i| a.set_backpack(i)) },
-    Piece { clear: Clear::Same([19, 372]), ..icon(CURSORS, [99, 372, 10, 10], |a, i| a.set_gamepad(i)) },
+    Piece { clear: Clear::MatchingAt([20, 372]), ..icon(CURSORS, [4, 372, 8, 11], |a, i| a.set_backpack(i)) },
+    Piece { clear: Clear::MatchingAt([19, 372]), ..icon(CURSORS, [99, 372, 10, 10], |a, i| a.set_gamepad(i)) },
     icon(CURSORS, [190, 423, 14, 11], |a, i| a.set_mail(i)),
     // The triangle of a whole button.
     Piece {
@@ -94,14 +92,19 @@ static PIECES: &[Piece] = &[
     icon(CURSORS, [435, 463, 6, 10], |a, i| a.set_scroll_thumb(i)),
     icon(CURSORS, [403, 496, 5, 14], |a, i| a.set_alert(i)),
     icon("Portraits/Robin", [0, 0, 64, 64], |a, i| a.set_robin(i)),
-    Piece { texture: "LooseSprites/Cloudy_Ocean_BG", rect: None, scale: 1, clear: Clear::None, set: Set::Image(|a, i| a.set_sky(i)) },
+    Piece {
+        texture: "LooseSprites/Cloudy_Ocean_BG",
+        rect: None,
+        scale: 1,
+        clear: Clear::None,
+        set: Set::Image(|a, i| a.set_sky(i)),
+    },
 ];
 
-/// `None` when a rectangle lies outside the texture.
 fn cut(texture: &Texture, rect: Option<[u32; 4]>, scale: u32, clear: Clear) -> Option<Buffer> {
     let [x, y, w, h] = rect.unwrap_or([0, 0, texture.w, texture.h]);
     let inside = |x: u32, y: u32| x + w <= texture.w && y + h <= texture.h;
-    if !inside(x, y) || matches!(clear, Clear::Same([x, y]) if !inside(x, y)) {
+    if !inside(x, y) || matches!(clear, Clear::MatchingAt([x, y]) if !inside(x, y)) {
         return None;
     }
     let texel = |x: u32, y: u32| {
@@ -117,7 +120,7 @@ fn cut(texture: &Texture, rect: Option<[u32; 4]>, scale: u32, clear: Clear) -> O
             let found = texel(x + column, y + row);
             let background = match clear {
                 Clear::None => false,
-                Clear::Same([x, y]) => found == texel(x + column, y + row),
+                Clear::MatchingAt([x, y]) => found == texel(x + column, y + row),
                 Clear::Colors(colors) => colors.iter().any(|c| found.starts_with(c)),
             };
             // The buffer starts out transparent.
@@ -179,8 +182,8 @@ mod tests {
         let texture = Texture { w: 4, h: 1, rgba: vec![9, 9, 9, 255, 1, 2, 3, 255, 9, 9, 9, 255, 9, 9, 9, 255] };
         let pixels = |clear| cut(&texture, Some([0, 0, 2, 1]), 1, clear).map(|out| out.as_bytes().to_vec());
         let icon = vec![0, 0, 0, 0, 1, 2, 3, 255];
-        assert_eq!(pixels(Clear::Same([2, 0])), Some(icon.clone()));
+        assert_eq!(pixels(Clear::MatchingAt([2, 0])), Some(icon.clone()));
         assert_eq!(pixels(Clear::Colors(&[[9, 9, 9]])), Some(icon));
-        assert_eq!(pixels(Clear::Same([3, 0])), None);
+        assert_eq!(pixels(Clear::MatchingAt([3, 0])), None);
     }
 }

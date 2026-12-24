@@ -180,7 +180,7 @@ export component Control inherits Skin {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
-            Hub.keyboard = false;
+            Hub.focus-visible = false;
             root.activate();
         }
     }
@@ -195,7 +195,7 @@ export component Control inherits Skin {
 
     @children
 
-    if scope.has-focus && Hub.keyboard: Rectangle {
+    if scope.has-focus && Hub.focus-visible: Rectangle {
         x: root.outline-inset;
         y: root.outline-inset;
         width: parent.width - 2 * root.outline-inset;
@@ -382,7 +382,6 @@ export component Tab inherits Control {
     content := HorizontalLayout {
         padding-left: 20px;
         padding-right: 24px;
-        // The frame's top edge.
         padding-top: 12px;
         padding-bottom: 8px;
         spacing: 8px;
@@ -420,7 +419,7 @@ export component Field inherits Rectangle {
         plain: Theme.light;
     }
 
-    if input.has-focus && Hub.keyboard: Rectangle {
+    if input.has-focus && Hub.focus-visible: Rectangle {
         border-width: 4px;
         border-color: Theme.button;
     }
@@ -461,9 +460,8 @@ export component Field inherits Rectangle {
                     selection-foreground-color: Theme.light;
                     cursor-position-changed(position) => { self.cursor-x = position.x; }
                     changed has-focus => {
-                        // The pointer is on it: most likely a click, and never a reason for an outline.
                         if self.has-focus && pointer.has-hover {
-                            Hub.keyboard = false;
+                            Hub.focus-visible = false;
                         }
                     }
                     edited => { root.edited(self.text); }
@@ -582,7 +580,6 @@ export component EmptyState inherits VerticalLayout {
     }
 }
 
-/// Something to tell the user, with a button when they can do something about it.
 export component Notice inherits Bubble {
     in property <string> text;
     /// Empty hides the button.
@@ -631,7 +628,6 @@ export component SideItem inherits Control {
     }
 }
 
-/// Left column of the pages about the user's mods: Robin and what she says.
 export component SideColumn inherits Rectangle {
     in property <string> speech;
     in property <string> action <=> notice.action;

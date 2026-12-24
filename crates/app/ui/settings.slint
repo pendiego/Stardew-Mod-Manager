@@ -29,12 +29,10 @@ export global SettingsState {
     callback clear-backups();
 }
 
-/// One setting: what it is, what it does, and its buttons.
 component Card inherits RowFrame {
     in property <string> name;
     in property <string> value;
-    /// Words are too long to break only between them, as in a path.
-    in property <bool> path;
+    in property <bool> break-anywhere;
 
     height: Math.max(88px, Theme.grid(content.preferred-height));
     content := HorizontalLayout {
@@ -52,7 +50,7 @@ component Card inherits RowFrame {
             }
             if root.value != "": Body {
                 color: Theme.soft;
-                wrap: root.path ? char-wrap : word-wrap;
+                wrap: root.break-anywhere ? char-wrap : word-wrap;
                 text: root.value;
             }
         }
@@ -132,7 +130,7 @@ component GameSection inherits Section {
     Card {
         name: @tr("Game folder");
         value: SettingsState.game-dir;
-        path: true;
+        break-anywhere: true;
         GameButton { text: @tr("Detect"); primary: false; clicked => { Hub.detect-game(); } }
         GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
     }
@@ -239,7 +237,6 @@ export component Settings inherits Rectangle {
         height: sections.preferred-height;
 
         sections := VerticalLayout {
-            // One Tab stop; Up and Down move the choice and the focus with it.
             property <bool> focus-follows;
             property <[string]> names: [@tr("Game"), @tr("Preferences"), @tr("Storage"), @tr("About")];
             padding: 16px;
