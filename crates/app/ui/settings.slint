@@ -132,7 +132,12 @@ component GameSection inherits Section {
         name: @tr("Game folder");
         value: SettingsState.game-dir;
         break-anywhere: true;
-        GameButton { text: @tr("Detect"); primary: false; clicked => { Hub.detect-game(); } }
+        GameButton {
+            text: Hub.searching ? @tr("Searching…") : @tr("Detect");
+            primary: false;
+            enabled: !Hub.searching;
+            clicked => { Hub.detect-game(); }
+        }
         GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
     }
     Card {

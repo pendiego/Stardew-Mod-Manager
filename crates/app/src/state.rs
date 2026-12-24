@@ -50,6 +50,9 @@ struct State {
     settings: Settings,
     game: Option<PathBuf>,
     game_version: String,
+    /// Every copy of the game found or chosen, oldest first, so the list never moves under the user.
+    copies: Vec<PathBuf>,
+    searching: bool,
     smapi: Option<String>,
     installed: Vec<InstalledMod>,
     steam: Option<bool>,
@@ -320,6 +323,15 @@ fn kilobytes(bytes: u64) -> i32 {
     bytes.div_ceil(1024).min(i32::MAX as u64) as i32
 }
 
+/// The spelling of `dir` in `copies`, which gets it at the end when it is not there yet.
+fn add_copy(copies: &mut Vec<PathBuf>, dir: PathBuf) -> PathBuf {
+    if let Some(known) = copies.iter().find(|known| game::same_dir(known, &dir)) {
+        return known.clone();
+    }
+    copies.push(dir.clone());
+    dir
+}
+
 fn open_path(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
     Ok(open::that_detached(target)?)
 }
@@ -344,6 +356,8 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         settings,
         game: None,
         game_version: String::new(),
+        copies: Vec::new(),
+        searching: false,
         smapi: None,
         installed: Vec::new(),
         steam: None,
@@ -383,12 +397,10 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
     connect(ui, &state);
 
     // A folder that was chosen before but is gone is asked for again, never silently replaced.
-    let game = match &state.settings.game_dir {
-        Some(dir) => Some(dir.clone()).filter(|d| game::is_game_dir(d)),
-        None => game::known().into_iter().next(),
-    };
-    if let Some(game) = game {
-        state.set_game(game);
+    if let Some(dir) = state.settings.game_dir.clone().filter(|dir| game::is_game_dir(dir)) {
+        state.set_game(dir);
+    } else {
+        state.search_games(false);
     }
     state.load_meta();
     state.query();
@@ -433,12 +445,7 @@ fn connect(ui: &AppWindow, state: &State) {
             s.setup_steam(if confirmed { IfSteamRunning::Close } else { IfSteamRunning::Ask });
         })
     });
-    hub.on_detect_game(|| {
-        act(|s| match game::known().into_iter().next() {
-            Some(dir) => s.change_game(dir),
-            None => s.fail(Error::new("game_not_found", "")),
-        })
-    });
+    hub.on_detect_game(|| act(|s| s.search_games(true)));
     hub.on_choose_game(|| pick(|| rfd::FileDialog::new().pick_folder(), State::change_game));
     hub.on_close_dialog(|| {
         act(|s| {
@@ -685,18 +692,61 @@ impl State {
         }
     }
 
-    fn change_game(&mut self, dir: PathBuf) {
-        if !game::is_game_dir(&dir) {
-            return self.fail(Error::new("not_a_game_dir", dir.display().to_string()));
+    /// Lists every copy of the game. `switch` goes to the first one found when the search ends.
+    fn search_games(&mut self, switch: bool) {
+        if std::mem::replace(&mut self.searching, true) {
+            return;
         }
-        self.settings.game_dir = Some(dir.clone());
-        self.save();
+        self.copies.retain(|dir| self.game.as_ref() == Some(dir) || game::is_game_dir(dir));
+        let from = self.game.clone();
+        thread::spawn(move || {
+            let mut found = game::known();
+            let known = found.clone();
+            post(move |s| s.found_games(known));
+            found.extend(game::sweep(Duration::from_secs(10)));
+            let usable = found.iter().find(|dir| game::check_dir(dir).is_ok());
+            let first = usable.or(found.first()).cloned();
+            post(move |s| {
+                s.searching = false;
+                s.found_games(found);
+                // The user may have chosen one meanwhile.
+                if switch && s.game == from {
+                    match first {
+                        Some(dir) => s.change_game(dir),
+                        None => s.fail(Error::new("game_not_found", "")),
+                    }
+                }
+            });
+        });
+    }
+
+    fn found_games(&mut self, found: Vec<PathBuf>) {
+        for dir in found {
+            add_copy(&mut self.copies, dir);
+        }
+        if self.game.is_none() && self.settings.game_dir.is_none() {
+            let usable = self.copies.iter().find(|dir| game::check_dir(dir).is_ok()).cloned();
+            if let Some(dir) = usable {
+                self.change_game(dir);
+            }
+        }
+    }
+
+    fn change_game(&mut self, dir: PathBuf) {
+        if let Err(e) = game::check_dir(&dir) {
+            return self.fail(e);
+        }
         self.set_game(dir);
+        self.settings.game_dir = self.game.clone();
+        self.save();
     }
 
     fn set_game(&mut self, dir: PathBuf) {
+        let dir = add_copy(&mut self.copies, dir);
         self.game_version = game::game_version(&dir).unwrap_or_default();
         self.game = Some(dir.clone());
+        // Until the new folder is read.
+        self.smapi = None;
         self.installed.clear();
         self.steam = None;
         self.updates.clear();
@@ -1481,6 +1531,7 @@ impl State {
     fn refresh_hub(&self, ui: &AppWindow) {
         let hub = ui.global::<Hub>();
         hub.set_needs_game(self.game.is_none());
+        hub.set_searching(self.searching);
         hub.set_smapi_installed(self.smapi.is_some());
         hub.set_steam(match (self.steam, &self.smapi) {
             (None, _) => SteamStatus::None,
@@ -1733,6 +1784,22 @@ fn poll(watch: &Mutex<Watch>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_under_another_spelling_keeps_its_place_and_name() {
+        let root = tempfile::tempdir().unwrap();
+        let [chosen, steam, gog] = ["Chosen", "Steam", "GOG"].map(|name| root.path().join(name));
+        for dir in [&chosen, &steam, &gog] {
+            std::fs::create_dir(dir).unwrap();
+        }
+        let mut copies = Vec::new();
+        assert_eq!(add_copy(&mut copies, chosen.clone()), chosen);
+        for dir in [steam.clone(), root.path().join("Steam/../Chosen"), gog.clone(), steam.clone()] {
+            add_copy(&mut copies, dir);
+        }
+        assert_eq!(copies, [chosen.clone(), steam, gog]);
+        assert_eq!(add_copy(&mut copies, root.path().join("GOG/../Chosen")), chosen);
+    }
 
     #[test]
     fn links_become_their_text() {

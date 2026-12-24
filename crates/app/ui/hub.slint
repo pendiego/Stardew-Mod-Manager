@@ -28,6 +28,8 @@ export global Hub {
     in property <Dialog> dialog: Dialog.none;
     /// No game folder yet: only the first-run screen shows.
     in property <bool> needs-game;
+    /// Looking for copies of the game.
+    in property <bool> searching;
     in property <bool> smapi-installed: true;
     /// -2: not installing, -1: queued, else percent.
     in property <int> smapi-progress: -2;

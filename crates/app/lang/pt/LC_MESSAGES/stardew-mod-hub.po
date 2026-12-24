@@ -378,6 +378,9 @@ msgstr "Parar de esperar"
 msgid "Stopped working in {}"
 msgstr "Parou de funcionar na {}"
 
+msgid "Searching…"
+msgstr "Procurando…"
+
 msgid "That folder doesn't have Stardew Valley in it."
 msgstr "O Stardew Valley não está nessa pasta."
 
