@@ -396,6 +396,9 @@ msgstr "Parou de funcionar na {}"
 msgid "That folder doesn't have Stardew Valley in it."
 msgstr "O Stardew Valley não está nessa pasta."
 
+msgid "This copy of Stardew Valley is too old. Mods need version 1.6.14 or newer."
+msgstr "Essa cópia do Stardew Valley é antiga demais. Os mods precisam da versão 1.6.14 ou mais nova."
+
 msgid "The art comes from your own copy of the game."
 msgstr "A arte vem da sua própria cópia do jogo."
 
@@ -621,3 +624,6 @@ msgstr "Tem um jogo aberto na Steam. Feche antes de ajustar."
 
 msgid "I couldn't change Steam's settings. Copy the line in Settings and paste it into the game's launch options."
 msgstr "Não consegui ajustar a Steam. Copie a linha em Ajustes e cole nas opções de inicialização do jogo."
+
+msgid "I couldn't update the app in this folder. Move it to another folder and try again."
+msgstr "Não consegui atualizar o app nesta pasta. Mude o app de pasta e tente de novo."

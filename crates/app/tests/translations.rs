@@ -69,6 +69,7 @@ fn every_error_code_has_a_text() {
     for code in [
         "game_not_found",
         "not_a_game_dir",
+        "game_too_old",
         "smapi_missing",
         "game_running",
         "network",
@@ -85,6 +86,7 @@ fn every_error_code_has_a_text() {
         "steam_running",
         "steam_game",
         "steam_config",
+        "app_update",
         "io",
     ] {
         assert!(text.contains(&format!("if code == \"{code}\" {{ return @tr(")), "{code}");

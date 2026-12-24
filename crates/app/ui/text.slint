@@ -30,6 +30,7 @@ export global Tr {
     public pure function error(code: string) -> string {
         if code == "game_not_found" { return @tr("I couldn't find Stardew Valley. Choose its folder yourself."); }
         if code == "not_a_game_dir" { return @tr("That folder doesn't have Stardew Valley in it."); }
+        if code == "game_too_old" { return @tr("This copy of Stardew Valley is too old. Mods need version 1.6.14 or newer."); }
         if code == "smapi_missing" { return @tr("SMAPI is missing. Install it to play with mods."); }
         if code == "game_running" { return @tr("I couldn't change the mod folder. Close Stardew Valley and try again."); }
         if code == "network" { return @tr("I couldn't connect. Check your internet and try again."); }
@@ -46,6 +47,7 @@ export global Tr {
         if code == "steam_running" { return @tr("I couldn't close Steam. Close it and try again."); }
         if code == "steam_game" { return @tr("A Steam game is open. Close it before setting up Steam."); }
         if code == "steam_config" { return @tr("I couldn't change Steam's settings. Copy the line in Settings and paste it into the game's launch options."); }
+        if code == "app_update" { return @tr("I couldn't update the app in this folder. Move it to another folder and try again."); }
         if code == "io" { return @tr("I couldn't read or write a file."); }
         return code;
     }
