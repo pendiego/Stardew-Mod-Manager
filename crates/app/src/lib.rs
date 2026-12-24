@@ -51,7 +51,7 @@ fn show_running_instance() {
         fn SetForegroundWindow(window: *mut std::ffi::c_void) -> i32;
     }
     const SW_RESTORE: i32 = 9;
-    let title: Vec<u16> = "Stardew Mod Hub\0".encode_utf16().collect();
+    let title: Vec<u16> = "Stardew Mod Manager\0".encode_utf16().collect();
     // SAFETY: `title` is NUL-terminated, and the handle is used only when it is not null.
     unsafe {
         let window = FindWindowW(std::ptr::null(), title.as_ptr());

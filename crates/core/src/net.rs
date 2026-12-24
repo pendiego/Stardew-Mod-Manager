@@ -14,7 +14,7 @@ use ureq::Agent;
 
 use crate::{Error, Result};
 
-pub const USER_AGENT: &str = concat!("StardewModHub/", env!("CARGO_PKG_VERSION"));
+pub const USER_AGENT: &str = concat!("StardewModManager/", env!("CARGO_PKG_VERSION"));
 const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BODY: u64 = 64 << 20;
 

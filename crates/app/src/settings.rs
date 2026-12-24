@@ -32,7 +32,7 @@ impl Dirs {
         if let Some(home) = std::env::var_os("STARDEW_HUB_HOME").map(PathBuf::from) {
             return Self { cache: home.join("cache"), config: home };
         }
-        let app = |dir: Option<PathBuf>| dir.unwrap_or_else(std::env::temp_dir).join("StardewModHub");
+        let app = |dir: Option<PathBuf>| dir.unwrap_or_else(std::env::temp_dir).join("StardewModManager");
         Self { config: app(dirs::config_dir()), cache: app(dirs::cache_dir()) }
     }
 }

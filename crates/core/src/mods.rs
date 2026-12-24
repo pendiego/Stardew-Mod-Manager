@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// App-private folder inside `Mods`; SMAPI ignores dot folders.
-pub const PRIVATE_DIR: &str = ".stardew-mod-hub";
+pub const PRIVATE_DIR: &str = ".stardew-mod-manager";
 
 /// Mods that SMAPI's own installer puts in `Mods`.
 pub(crate) const BUNDLED: [&str; 2] = ["SMAPI.SaveBackup", "SMAPI.ConsoleCommands"];
@@ -492,7 +492,7 @@ pub(crate) mod tests {
         put(root, "Group/.git/config", "");
         put(root, "Loose/code.dll", "");
         put(root, "Old/Content/x.xnb", "");
-        put(root, ".stardew-mod-hub/backup/a/files/manifest.json", &manifest("a", "0.9"));
+        put(root, ".stardew-mod-manager/backup/a/files/manifest.json", &manifest("a", "0.9"));
         fs::create_dir(root.join("Nothing")).unwrap();
         let found = scan(root).unwrap();
         assert_eq!(

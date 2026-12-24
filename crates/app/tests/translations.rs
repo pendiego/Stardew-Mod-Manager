@@ -32,7 +32,7 @@ fn sources() -> Vec<(String, String)> {
 }
 
 fn portuguese() -> HashMap<(String, String), String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("lang/pt/LC_MESSAGES/stardew-mod-hub.po");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("lang/pt/LC_MESSAGES/stardew-mod-manager.po");
     let (mut context, mut id, mut found) = (String::new(), String::new(), HashMap::new());
     for line in fs::read_to_string(path).unwrap().lines() {
         let value = |key: &str| line.strip_prefix(key).and_then(quoted).map(|(text, _)| text.to_owned());

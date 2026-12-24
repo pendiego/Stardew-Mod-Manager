@@ -19,7 +19,7 @@ use slint::{
         software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType},
     },
 };
-use stardew_mod_hub::*;
+use stardew_mod_manager::*;
 
 struct Headless(Rc<MinimalSoftwareWindow>, Rc<Cell<Duration>>);
 

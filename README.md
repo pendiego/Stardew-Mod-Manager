@@ -1,4 +1,4 @@
-# Stardew Mod Hub
+# Stardew Mod Manager
 
 A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest. It can also make Steam's Play button open the game with mods.
 
@@ -9,7 +9,7 @@ While the app is open, your Discord profile shows what you are doing in it and h
 ## Build
 
 ```
-cargo run --release -p stardew-mod-hub
+cargo run --release -p stardew-mod-manager
 ```
 
 The interface has its rules in [DESIGN.md](DESIGN.md).

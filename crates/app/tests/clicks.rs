@@ -12,7 +12,7 @@ use slint::{
         update_timers_and_animations,
     },
 };
-use stardew_mod_hub::{AppWindow, ExploreState, Hub, ModRow, Sound};
+use stardew_mod_manager::{AppWindow, ExploreState, Hub, ModRow, Sound};
 
 struct Headless(Rc<MinimalSoftwareWindow>, Rc<Cell<Duration>>);
 

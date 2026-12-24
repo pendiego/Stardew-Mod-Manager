@@ -113,7 +113,7 @@ fn unavailable(detail: impl ToString) -> Error {
 
 /// Runs `query` and returns `data.<field>`.
 fn graphql<T: DeserializeOwned>(query: &str, variables: Value, field: &str) -> Result<T> {
-    let headers = [("Application-Name", "Stardew Mod Hub"), ("Application-Version", env!("CARGO_PKG_VERSION"))];
+    let headers = [("Application-Name", "Stardew Mod Manager"), ("Application-Version", env!("CARGO_PKG_VERSION"))];
     let body = json!({ "query": query, "variables": variables });
     let mut reply: Value = net::post_json(URL, &body, &headers).map_err(|e| unavailable(e.detail))?;
     if let Some(message) = reply["errors"][0]["message"].as_str() {

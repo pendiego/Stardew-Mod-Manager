@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     fn app(dir: &Path) -> PathBuf {
-        let exe = dir.join("stardew-mod-hub.exe");
+        let exe = dir.join("stardew-mod-manager.exe");
         fs::write(&exe, "old").unwrap();
         exe
     }
@@ -144,7 +144,7 @@ mod tests {
         fs::write(suffixed(&exe, ".old"), "older").unwrap();
         swap(&suffixed(&exe, ".new"), &exe).unwrap();
         assert_eq!(read(&exe), "new");
-        assert_eq!(read(&dir.path().join("stardew-mod-hub.exe.old")), "old");
+        assert_eq!(read(&dir.path().join("stardew-mod-manager.exe.old")), "old");
         undo(&exe).unwrap();
         assert_eq!(read(&exe), "old");
     }

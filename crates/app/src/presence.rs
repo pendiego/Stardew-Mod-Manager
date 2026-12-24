@@ -153,6 +153,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "shows on the profile of the Discord that is open"]
+    fn discord_takes_the_activity() {
+        let activity = Activity { doing: "Looking for mods".into(), mods: "2 mods on".into() };
+        exchange(&mut connect().unwrap(), MESSAGE, &set_activity(&activity, 7)).unwrap();
+    }
+
+    #[test]
     fn mods_are_left_out_when_there_are_none() {
         let state = |mods: &str| {
             let activity = Activity { doing: "Looking for mods".into(), mods: mods.into() };

@@ -372,8 +372,8 @@ msgstr "Parar de esperar"
 msgid "Stopped working in {}"
 msgstr "Parou de funcionar na {}"
 
-msgid "Welcome to Stardew Mod Hub"
-msgstr "Bem-vindo ao Stardew Mod Hub"
+msgid "Welcome to Stardew Mod Manager"
+msgstr "Bem-vindo ao Stardew Mod Manager"
 
 msgid "Install mods in Stardew Valley without touching folders."
 msgstr "Instale mods no Stardew Valley sem mexer em pastas."
@@ -584,7 +584,7 @@ msgid "What makes mods run. {}"
 msgstr "O que faz os mods rodarem. {}"
 
 msgid "Shows mods marked as adult on Nexus."
-msgstr "Mostra mods marcados como adultos no Nexus."
+msgstr "Mostra os mods adultos do Nexus."
 
 msgid "Where I look for files downloaded from Nexus: {}"
 msgstr "Onde procuro os arquivos baixados do Nexus: {}"
@@ -713,4 +713,4 @@ msgid "{} mods on"
 msgstr "{} mods ligados"
 
 msgid "Shows on your profile what you're doing here."
-msgstr "Mostra no seu perfil o que você está fazendo aqui."
+msgstr "Mostra no perfil o que você faz aqui."

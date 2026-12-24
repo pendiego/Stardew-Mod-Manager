@@ -95,7 +95,7 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 
 ## Words
 
-- Every text is in `@tr`, with its Portuguese in `crates/app/lang/pt/LC_MESSAGES/stardew-mod-hub.po`. `tests/translations.rs` fails on a missing or unused translation.
+- Every text is in `@tr`, with its Portuguese in `crates/app/lang/pt/LC_MESSAGES/stardew-mod-manager.po`. `tests/translations.rs` fails on a missing or unused translation.
 - The app speaks in first person: "I couldn't find Stardew Valley."
 - Short, plain sentences. An error says what happened and what to do.
 - A button says what happens: "Install 1 mod", "Stop waiting", "Close and set up".
@@ -103,7 +103,7 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 
 ## Checks
 
-`cargo test -p stardew-mod-hub` runs `tests/design.rs`, which reads every `ui/*.slint` file and fails on:
+`cargo test -p stardew-mod-manager` runs `tests/design.rs`, which reads every `ui/*.slint` file and fails on:
 
 - a number of `px` that is not a multiple of 4 (`1px` is allowed, to convert units);
 - outside `theme.slint`: a six digit hex color, a literal `font-size:` or a literal `duration:`.
@@ -115,7 +115,7 @@ It only reads what is written. Computed sizes are on you: use `Theme.grid` and `
 `ui/gallery.slint` shows the colors, the type and the components on one page. The app never opens it. Add a new shared component there, then render it:
 
 ```
-cargo run --profile dev-fast -p stardew-mod-hub --example snapshot -- gallery gallery.png
+cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- gallery gallery.png
 ```
 
 `--scale 1.5`, `--lang pt` and `--no-art` work here as for every other page. Without `--no-art` the game must be installed.

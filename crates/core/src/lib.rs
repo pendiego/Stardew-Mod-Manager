@@ -1,4 +1,4 @@
-//! UI-free logic of Stardew Mod Hub. Also built on Linux by the indexer workflow.
+//! UI-free logic of Stardew Mod Manager. Also built on Linux by the indexer workflow.
 
 pub mod error;
 pub mod game;

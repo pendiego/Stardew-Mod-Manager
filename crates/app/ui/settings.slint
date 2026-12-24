@@ -40,11 +40,11 @@ component Card inherits RowFrame {
     in property <string> value;
     in property <bool> break-anywhere;
 
-    height: Math.max(88px, Theme.grid(content.preferred-height));
+    height: Math.max(80px, Theme.grid(content.preferred-height));
     content := HorizontalLayout {
         padding: 20px;
-        padding-top: 16px;
-        padding-bottom: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
         spacing: 16px;
         VerticalLayout {
             horizontal-stretch: 1;
@@ -269,7 +269,8 @@ component AppCard inherits RowFrame {
             alignment: center;
             Title {
                 height: 28px;
-                text: "Stardew Mod Hub";
+                text: "Stardew Mod Manager";
+                font-size: Theme.size-body;
             }
             Body {
                 color: Theme.soft;

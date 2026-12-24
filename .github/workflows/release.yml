@@ -29,15 +29,15 @@ jobs:
             exit 1
           fi
       - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p stardew-mod-hub
+      - run: cargo build --release --locked -p stardew-mod-manager
       - name: Write latest.json
         run: |
-          exe=target/release/stardew-mod-hub.exe
+          exe=target/release/stardew-mod-manager.exe
           size=$(stat -c %s "$exe")
           # From stdin, so no file name can add a backslash before the hash.
           sha256=$(sha256sum < "$exe" | cut -d ' ' -f 1)
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/stardew-mod-hub.exe"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/stardew-mod-manager.exe"
           printf '{"version":"%s","url":"%s","size":%s,"sha256":"%s"}\n' \
             "${GITHUB_REF_NAME#v}" "$url" "$size" "$sha256" > latest.json
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" target/release/stardew-mod-hub.exe latest.json --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" target/release/stardew-mod-manager.exe latest.json --generate-notes

@@ -4623,7 +4623,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "stardew-mod-hub"
+name = "stardew-mod-manager"
 version = "0.1.0"
 dependencies = [
  "dirs",

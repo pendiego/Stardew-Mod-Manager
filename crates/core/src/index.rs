@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::{Error, Result, manifest::Dependency, net, version};
 
 pub const SCHEMA: u32 = 1;
-pub const REPO: &str = "pendiego/Stardew-Mod-Hub";
+pub const REPO: &str = "pendiego/Stardew-Mod-Manager";
 const FILE: &str = "index.json";
 const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
 
