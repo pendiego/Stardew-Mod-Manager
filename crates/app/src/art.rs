@@ -28,7 +28,17 @@ pub struct Piece {
     rect: Option<[u32; 4]>,
     /// Factor that brings the texture to `DENSITY`.
     scale: u32,
+    clear: Clear,
     set: Set,
+}
+
+/// Pixels of a piece that become transparent: the background it was drawn on.
+#[derive(Clone, Copy)]
+enum Clear {
+    None,
+    /// Those equal to the ones at the same place in the same-sized rectangle at x, y.
+    Same([u32; 2]),
+    Colors(&'static [[u8; 3]]),
 }
 
 enum Set {
@@ -38,11 +48,11 @@ enum Set {
 }
 
 const fn icon(texture: &'static str, rect: [u32; 4], set: fn(&Art<'_>, Image)) -> Piece {
-    Piece { texture, rect: Some(rect), scale: DENSITY, set: Set::Image(set) }
+    Piece { texture, rect: Some(rect), scale: DENSITY, clear: Clear::None, set: Set::Image(set) }
 }
 
 const fn frame(texture: &'static str, rect: [u32; 4], edges: [i32; 4], set: fn(&Art<'_>, Frame)) -> Piece {
-    Piece { texture, rect: Some(rect), scale: DENSITY, set: Set::Frame(edges, set) }
+    Piece { texture, rect: Some(rect), scale: DENSITY, clear: Clear::None, set: Set::Frame(edges, set) }
 }
 
 const CURSORS: &str = "LooseSprites/Cursors";
@@ -57,19 +67,26 @@ static PIECES: &[Piece] = &[
         texture: "Maps/MenuTiles",
         rect: Some([0, 256, 60, 60]),
         scale: DENSITY / 4,
+        clear: Clear::None,
         set: Set::Frame([4, 4, 4, 4], |a, f| a.set_bubble(f)),
     },
     Piece {
         texture: "LooseSprites/textBox",
         rect: None,
         scale: DENSITY / 4,
+        clear: Clear::None,
         set: Set::Frame([4, 4, 4, 4], |a, f| a.set_field(f)),
     },
     icon(CURSORS, [208, 320, 16, 16], |a, i| a.set_search(i)),
-    icon(CURSORS, [3, 371, 10, 11], |a, i| a.set_backpack(i)),
-    icon(CURSORS, [189, 423, 14, 11], |a, i| a.set_mail(i)),
-    icon(CURSORS, [99, 371, 10, 10], |a, i| a.set_gamepad(i)),
-    icon(CURSORS, [175, 379, 16, 15], |a, i| a.set_play(i)),
+    // The game draws these two on a tab; the empty tab is at 16, 368.
+    Piece { clear: Clear::Same([20, 372]), ..icon(CURSORS, [4, 372, 8, 11], |a, i| a.set_backpack(i)) },
+    Piece { clear: Clear::Same([19, 372]), ..icon(CURSORS, [99, 372, 10, 10], |a, i| a.set_gamepad(i)) },
+    icon(CURSORS, [190, 423, 14, 11], |a, i| a.set_mail(i)),
+    // The triangle of a whole button.
+    Piece {
+        clear: Clear::Colors(&[[0xff, 0xd2, 0x84], [0xec, 0xa6, 0x5f]]),
+        ..icon(CURSORS, [181, 383, 6, 7], |a, i| a.set_play(i))
+    },
     icon(CURSORS, [227, 425, 9, 9], |a, i| a.set_check_off(i)),
     icon(CURSORS, [236, 425, 9, 9], |a, i| a.set_check_on(i)),
     icon(CURSORS, [421, 459, 11, 12], |a, i| a.set_arrow_up(i)),
@@ -79,22 +96,36 @@ static PIECES: &[Piece] = &[
     icon("Portraits/Pierre", [0, 0, 64, 64], |a, i| a.set_pierre(i)),
     icon("Portraits/Robin", [0, 0, 64, 64], |a, i| a.set_robin(i)),
     icon("Portraits/Wizard", [0, 0, 64, 64], |a, i| a.set_wizard(i)),
-    Piece { texture: "LooseSprites/Cloudy_Ocean_BG", rect: None, scale: 1, set: Set::Image(|a, i| a.set_sky(i)) },
+    Piece { texture: "LooseSprites/Cloudy_Ocean_BG", rect: None, scale: 1, clear: Clear::None, set: Set::Image(|a, i| a.set_sky(i)) },
 ];
 
-/// `None` when the rectangle lies outside the texture.
-fn cut(texture: &Texture, rect: Option<[u32; 4]>, scale: u32) -> Option<Buffer> {
+/// `None` when a rectangle lies outside the texture.
+fn cut(texture: &Texture, rect: Option<[u32; 4]>, scale: u32, clear: Clear) -> Option<Buffer> {
     let [x, y, w, h] = rect.unwrap_or([0, 0, texture.w, texture.h]);
-    if x + w > texture.w || y + h > texture.h {
+    let inside = |x: u32, y: u32| x + w <= texture.w && y + h <= texture.h;
+    if !inside(x, y) || matches!(clear, Clear::Same([x, y]) if !inside(x, y)) {
         return None;
     }
+    let texel = |x: u32, y: u32| {
+        let at = (y * texture.w + x) as usize * 4;
+        &texture.rgba[at..at + 4]
+    };
     let source = |i: usize, len: u32| ((i as u32 + if scale > 1 { BIAS } else { 0 }) / scale).min(len - 1);
     let mut out = Buffer::new(w * scale, h * scale);
     for (row, line) in out.make_mut_bytes().chunks_exact_mut((w * scale * 4) as usize).enumerate() {
-        let start = ((y + source(row, h)) * texture.w + x) as usize * 4;
+        let row = source(row, h);
         for (column, pixel) in line.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-            let at = start + source(column, w) as usize * 4;
-            pixel.copy_from_slice(&texture.rgba[at..at + 4]);
+            let column = source(column, w);
+            let found = texel(x + column, y + row);
+            let background = match clear {
+                Clear::None => false,
+                Clear::Same([x, y]) => found == texel(x + column, y + row),
+                Clear::Colors(colors) => colors.iter().any(|c| found.starts_with(c)),
+            };
+            // The buffer starts out transparent.
+            if !background {
+                pixel.copy_from_slice(found);
+            }
         }
     }
     Some(out)
@@ -113,7 +144,7 @@ pub fn load(game_dir: &Path) -> Result<Vec<(&'static Piece, Buffer)>> {
     PIECES
         .iter()
         .map(|p| {
-            cut(&textures[p.texture], p.rect, p.scale)
+            cut(&textures[p.texture], p.rect, p.scale, p.clear)
                 .map(|buffer| (p, buffer))
                 .ok_or_else(|| Error::new("bad_archive", format!("{}: {:?} is out of range", p.texture, p.rect)))
         })
@@ -140,8 +171,18 @@ mod tests {
     fn cut_upscales_and_checks_bounds() {
         let texture = Texture { w: 2, h: 1, rgba: vec![1, 2, 3, 4, 5, 6, 7, 8] };
         let reds = |out: Buffer| out.as_bytes().iter().step_by(4).copied().collect::<Vec<_>>();
-        assert_eq!(reds(cut(&texture, None, 1).unwrap()), [1, 5]);
-        assert_eq!(reds(cut(&texture, None, 3).unwrap()), [1, 1, 5, 5, 5, 5].repeat(3));
-        assert!(cut(&texture, Some([1, 0, 2, 1]), 1).is_none());
+        assert_eq!(reds(cut(&texture, None, 1, Clear::None).unwrap()), [1, 5]);
+        assert_eq!(reds(cut(&texture, None, 3, Clear::None).unwrap()), [1, 1, 5, 5, 5, 5].repeat(3));
+        assert!(cut(&texture, Some([1, 0, 2, 1]), 1, Clear::None).is_none());
+    }
+
+    #[test]
+    fn cut_clears_the_background() {
+        let texture = Texture { w: 4, h: 1, rgba: vec![9, 9, 9, 255, 1, 2, 3, 255, 9, 9, 9, 255, 9, 9, 9, 255] };
+        let pixels = |clear| cut(&texture, Some([0, 0, 2, 1]), 1, clear).map(|out| out.as_bytes().to_vec());
+        let icon = vec![0, 0, 0, 0, 1, 2, 3, 255];
+        assert_eq!(pixels(Clear::Same([2, 0])), Some(icon.clone()));
+        assert_eq!(pixels(Clear::Colors(&[[9, 9, 9]])), Some(icon));
+        assert_eq!(pixels(Clear::Same([3, 0])), None);
     }
 }
