@@ -605,8 +605,6 @@ impl State {
         }
     }
 
-    // Game folder
-
     fn change_game(&mut self, dir: PathBuf) {
         if !game::is_game_dir(&dir) {
             return self.fail(Error::new("not_a_game_dir", dir.display().to_string()));
@@ -676,8 +674,6 @@ impl State {
         );
     }
 
-    // Toasts
-
     fn check(&mut self, result: Result<()>) {
         if let Err(e) = result {
             self.fail(e);
@@ -741,8 +737,6 @@ impl State {
             self.fail(e);
         }
     }
-
-    // Explore
 
     fn load_meta(&mut self) {
         let (cache, pages) = (self.dirs.cache.clone(), self.catalog.pages());
@@ -967,8 +961,6 @@ impl State {
         }
     }
 
-    // Detail
-
     fn open_detail(&mut self, i: usize) {
         if let Some(entry) = self.entries.get(i).cloned() {
             self.show_detail(entry);
@@ -1041,8 +1033,6 @@ impl State {
         found.url.starts_with("https://").then_some((found.version, found.url))
     }
 
-    // Installing
-
     /// Plans `roots`; asks first when that takes more than one step.
     fn propose(&mut self, roots: Vec<Dependency>, anyway: bool) {
         let plan = install::plan(&roots, anyway, &self.installed, &self.catalog.index);
@@ -1102,8 +1092,6 @@ impl State {
         );
     }
 
-    // Assisted downloads from Nexus
-
     /// Opens the mod's page and waits for its file. `show` opens the dialog that explains it.
     fn assist(&mut self, page: u32, name: String, show: bool) {
         if !self.waiting.contains_key(&page) {
@@ -1136,14 +1124,14 @@ impl State {
     }
 
     fn start_queue(&mut self) {
-        if self.waiting.is_empty()
+        // An open plan must not be replaced; confirming it starts the queue.
+        if !matches!(self.open, Open::Plan { .. })
+            && self.waiting.is_empty()
             && let Some((page, name)) = self.assist_queue.pop_front()
         {
             self.assist(page, name, true);
         }
     }
-
-    // Installed
 
     fn folder(&self, row: usize) -> Option<PathBuf> {
         self.models.folders.get(row).filter(|f| !self.busy.contains(*f)).cloned()
@@ -1191,8 +1179,6 @@ impl State {
             self.propose(roots, false);
         }
     }
-
-    // Updates
 
     fn check_updates(&mut self) {
         if self.game.is_none() || std::mem::replace(&mut self.checking, true) {
@@ -1282,8 +1268,6 @@ impl State {
         }
         self.start_queue();
     }
-
-    // Drawing
 
     /// Brings every page in line with the state. Cheap enough for each percent of a download.
     fn refresh(&mut self) {

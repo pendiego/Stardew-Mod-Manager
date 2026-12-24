@@ -72,8 +72,7 @@ pub fn install_roots(
         }
         enable(mods_dir, &plan.enable)
     };
-    let error = run().err();
-    outcome.error = error;
+    outcome.error = run().err();
     outcome
 }
 

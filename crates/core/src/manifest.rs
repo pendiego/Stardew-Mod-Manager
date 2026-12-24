@@ -17,7 +17,6 @@ pub struct Manifest {
     pub author: String,
     pub version: String,
     pub description: String,
-    pub entry_dll: Option<String>,
     pub content_pack_for: Option<Dependency>,
     /// Declared dependencies; `content_pack_for` is included first as a required one.
     pub dependencies: Vec<Dependency>,
@@ -88,7 +87,6 @@ pub fn parse(bytes: &[u8]) -> Result<Manifest> {
         author: text(&map, "author").unwrap_or_default(),
         version: version(map.get("version")),
         description: text(&map, "description").unwrap_or_default(),
-        entry_dll: text(&map, "entrydll"),
         content_pack_for,
         dependencies,
         update_keys: map

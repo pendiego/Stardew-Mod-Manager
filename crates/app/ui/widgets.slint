@@ -141,7 +141,6 @@ export component Control inherits Skin {
     in property <bool> modal;
     /// Distance from the edges to the focus outline; negative is outside.
     in property <length> outline-inset: -4px;
-    out property <bool> has-focus <=> scope.has-focus;
     callback clicked();
     callback focus-gained();
     /// Keys other than Enter and Space.
