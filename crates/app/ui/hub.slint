@@ -2,17 +2,20 @@ export enum Page { explore, installed, updates, settings }
 
 export enum Dialog { none, detail, plan, waiting, steam }
 
-export enum ToastKind { error, installed, updated, uninstalled, steam }
+export enum ToastKind { error, installed, updated, uninstalled, steam, app-update }
 
 /// What Steam's Play button does; `none` when the game is not from Steam.
 export enum SteamStatus { none, no-smapi, pending, done }
+
+/// The app's own update; when `ready`, it is in place and runs from the next start.
+export enum AppUpdate { idle, checking, latest, downloading, ready, failed }
 
 export struct Toast {
     id: int,
     kind: ToastKind,
     /// Error code.
     code: string,
-    /// Mod name, or the technical part of an error.
+    /// Mod name, version of the app, or the technical part of an error.
     detail: string,
     /// Mods it is about.
     count: int,
@@ -35,6 +38,10 @@ export global Hub {
     /// Counts Ctrl+F presses; the page's search field takes the focus.
     in-out property <int> find;
     in-out property <bool> focus-visible;
+    in property <AppUpdate> update;
+    in property <string> update-version;
+    /// Percent.
+    in property <int> update-progress;
 
     callback page-changed();
     callback play();
@@ -46,4 +53,6 @@ export global Hub {
     callback close-dialog();
     callback undo(id: int);
     callback dismiss(id: int);
+    callback check-app-update();
+    callback restart();
 }

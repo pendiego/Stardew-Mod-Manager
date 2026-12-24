@@ -612,3 +612,21 @@ msgstr "Não consegui ajustar a Steam. Copie a linha em Ajustes e cole nas opç�
 
 msgid "I couldn't update the app in this folder. Move it to another folder and try again."
 msgstr "Não consegui atualizar o app nesta pasta. Mude o app de pasta e tente de novo."
+
+msgid "Looking for a new version…"
+msgstr "Procurando versão nova…"
+
+msgid "This is the latest version."
+msgstr "Esta é a versão mais nova."
+
+msgid "Downloading version {}…"
+msgstr "Baixando a versão {}…"
+
+msgid "Version {} is ready. It opens next time."
+msgstr "A versão {} está pronta. Ela abre na próxima vez."
+
+msgid "I couldn't look for a new version."
+msgstr "Não consegui procurar versão nova."
+
+msgid "Restart now"
+msgstr "Reiniciar agora"

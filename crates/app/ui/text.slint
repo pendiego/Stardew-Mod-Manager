@@ -1,4 +1,4 @@
-import { ToastKind, SteamStatus } from "hub.slint";
+import { ToastKind, SteamStatus, AppUpdate } from "hub.slint";
 
 export enum InstallState {
     queued,
@@ -67,6 +67,7 @@ export global Tr {
         if kind == ToastKind.installed { return count == 1 ? @tr("{} is installed.", name) : @tr("{} mods are installed.", count); }
         if kind == ToastKind.updated { return count == 1 ? @tr("{} was updated.", name) : @tr("{} mods were updated.", count); }
         if kind == ToastKind.steam { return @tr("Steam is set up: its Play button now opens SMAPI."); }
+        if kind == ToastKind.app-update { return app-update(AppUpdate.ready, name); }
         return @tr("{} was removed.", name);
     }
 
@@ -95,6 +96,15 @@ export global Tr {
 
     public pure function setup-steam(busy: bool) -> string {
         return busy ? @tr("Setting up…") : @tr("Set up Steam");
+    }
+
+    public pure function app-update(update: AppUpdate, version: string) -> string {
+        if update == AppUpdate.checking { return @tr("Looking for a new version…"); }
+        if update == AppUpdate.latest { return @tr("This is the latest version."); }
+        if update == AppUpdate.downloading { return @tr("Downloading version {}…", version); }
+        if update == AppUpdate.ready { return @tr("Version {} is ready. It opens next time.", version); }
+        if update == AppUpdate.failed { return @tr("I couldn't look for a new version."); }
+        return "";
     }
 
     public pure function downloads(count: int) -> string {

@@ -23,15 +23,15 @@ use hub_core::{
     nexus::{self, NexusMod, Query, Sort},
     smapi::{self, Source, Update},
     steam::{self, Setup},
-    version,
+    update, version,
     watch::{self, Watcher},
 };
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 
 use crate::{
-    AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow, InstalledState, ModRow,
-    Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind, UpdateRow, UpdatesState,
-    WaitingState, art,
+    AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
+    InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SteamStatus, Toast, ToastKind,
+    UpdateRow, UpdatesState, WaitingState, art,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
@@ -97,6 +97,10 @@ struct State {
     /// Backup keys by toast.
     undo: HashMap<i32, Vec<String>>,
     sizes: (u64, u64),
+    /// Where the app was opened from.
+    exe: Option<PathBuf>,
+    app_update: SelfUpdate,
+    restart: bool,
 
     models: Models,
 }
@@ -124,6 +128,22 @@ enum Open {
     },
     Waiting(u32),
     ConfirmSteamClose,
+}
+
+/// The app's own update; the texts are its version.
+#[derive(Default)]
+enum SelfUpdate {
+    #[default]
+    Idle,
+    Checking,
+    Latest,
+    Downloading {
+        version: String,
+        percent: i32,
+    },
+    /// In place; it runs from the next start.
+    Ready(String),
+    Failed,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -304,7 +324,8 @@ fn open_path(target: impl AsRef<std::ffi::OsStr>) -> Result<()> {
     Ok(open::that_detached(target)?)
 }
 
-pub fn start(ui: &AppWindow, dirs: Dirs) {
+/// `exe` is where the app runs from; without it the app does not update itself.
+pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
     let settings = Settings::load(&dirs.config);
     if let Some(lang) = &settings.lang {
         let _ = slint::select_bundled_translation(lang);
@@ -354,6 +375,9 @@ pub fn start(ui: &AppWindow, dirs: Dirs) {
         next_toast: 0,
         undo: HashMap::new(),
         sizes: (0, 0),
+        exe,
+        app_update: SelfUpdate::default(),
+        restart: false,
         models: Models::default(),
     };
     connect(ui, &state);
@@ -371,8 +395,19 @@ pub fn start(ui: &AppWindow, dirs: Dirs) {
     if state.catalog.index.stale() {
         state.refresh_index(false);
     }
+    if !cfg!(debug_assertions) {
+        if let Some(exe) = &state.exe {
+            update::clean(exe);
+        }
+        state.check_app(false);
+    }
     state.refresh();
     STATE.set(Some(state));
+}
+
+/// Whether the app closed to open again.
+pub fn restarting() -> bool {
+    STATE.with_borrow(|state| state.as_ref().is_some_and(|s| s.restart))
 }
 
 /// Runs `f` on the state and redraws. For callbacks from the interface.
@@ -416,6 +451,8 @@ fn connect(ui: &AppWindow, state: &State) {
     });
     hub.on_undo(|id| act(|s| s.undo(id)));
     hub.on_dismiss(|id| act(|s| s.dismiss(id)));
+    hub.on_check_app_update(|| act(|s| s.check_app(true)));
+    hub.on_restart(|| act(State::restart));
 
     let explore = ui.global::<ExploreState>();
     explore.set_rows(ModelRc::from(state.models.explore.clone()));
@@ -754,6 +791,63 @@ impl State {
                 }
             },
         );
+    }
+
+    /// Looks for a newer version of the app and puts it in place of this one.
+    fn check_app(&mut self, manual: bool) {
+        if matches!(self.app_update, SelfUpdate::Checking | SelfUpdate::Downloading { .. } | SelfUpdate::Ready(_)) {
+            return;
+        }
+        let Some(exe) = self.exe.clone() else { return };
+        self.app_update = SelfUpdate::Checking;
+        background(
+            move || {
+                let Some(package) = update::check(env!("CARGO_PKG_VERSION"))? else { return Ok(None) };
+                let progress = ops::percent(|percent| {
+                    let version = package.version.clone();
+                    post(move |s| s.app_update = SelfUpdate::Downloading { version, percent });
+                });
+                progress(0, package.size);
+                update::install(&package, &exe, &progress)?;
+                Ok(Some(package.version.clone()))
+            },
+            move |s, result: Result<Option<String>>| match result {
+                Ok(None) => s.app_update = SelfUpdate::Latest,
+                Ok(Some(version)) => {
+                    s.app_update = SelfUpdate::Ready(version.clone());
+                    s.toast(ToastKind::AppUpdate, "", version, 1, Vec::new());
+                }
+                Err(e) => {
+                    s.app_update = SelfUpdate::Failed;
+                    if manual {
+                        s.fail(e);
+                    }
+                }
+            },
+        );
+    }
+
+    /// Opens the app again, after the queued work.
+    fn restart(&mut self) {
+        if self.steam_busy {
+            return;
+        }
+        let _ = self.ops.send(Box::new(|| {
+            post(State::quit_to_restart);
+            // The next instance takes over the game folder, so nothing else may start in this one.
+            loop {
+                thread::park();
+            }
+        }));
+    }
+
+    fn quit_to_restart(&mut self) {
+        // Installing SMAPI, which may have ended just now, sets Steam up.
+        if self.steam_busy {
+            return Timer::single_shot(Duration::from_millis(100), || with(State::quit_to_restart));
+        }
+        self.restart = true;
+        let _ = slint::quit_event_loop();
     }
 
     fn check(&mut self, result: Result<()>) {
@@ -1395,6 +1489,17 @@ impl State {
         });
         hub.set_steam_busy(self.steam_busy);
         hub.set_smapi_progress(self.jobs.get(SMAPI).copied().unwrap_or(-2));
+        let (update, version, percent) = match &self.app_update {
+            SelfUpdate::Idle => (AppUpdate::Idle, "", 0),
+            SelfUpdate::Checking => (AppUpdate::Checking, "", 0),
+            SelfUpdate::Latest => (AppUpdate::Latest, "", 0),
+            SelfUpdate::Downloading { version, percent } => (AppUpdate::Downloading, version.as_str(), *percent),
+            SelfUpdate::Ready(version) => (AppUpdate::Ready, version.as_str(), 0),
+            SelfUpdate::Failed => (AppUpdate::Failed, "", 0),
+        };
+        hub.set_update(update);
+        hub.set_update_version(version.into());
+        hub.set_update_progress(percent);
     }
 
     fn refresh_explore(&self, ui: &AppWindow, haves: &Haves) {

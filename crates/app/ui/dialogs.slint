@@ -488,6 +488,12 @@ component ToastView inherits Bubble {
                     text: @tr("Undo");
                     clicked => { Hub.undo(root.toast.id); }
                 }
+                if root.toast.kind == ToastKind.app-update: GameButton {
+                    modal: true;
+                    text: @tr("Restart now");
+                    enabled: !Hub.steam-busy;
+                    clicked => { Hub.restart(); }
+                }
                 GameButton {
                     modal: true;
                     text: @tr("Close");

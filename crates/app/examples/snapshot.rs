@@ -131,6 +131,10 @@ fn fill(ui: &AppWindow, args: &Args) {
         "waiting" => (Page::Explore, Dialog::Waiting),
         "steam" => (Page::Explore, Dialog::Steam),
         "steam-pending" => (Page::Installed, Dialog::None),
+        "update-toast" => {
+            hub.set_toasts(model([toast(0, ToastKind::AppUpdate, "", "0.2.0", false)]));
+            (Page::Explore, Dialog::None)
+        }
         "firstrun" => {
             hub.set_needs_game(true);
             hub.set_toasts(model([toast(0, ToastKind::Error, "not_a_game_dir", "C:\\Games\\Something else", false)]));
