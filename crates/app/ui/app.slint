@@ -1,39 +1,50 @@
 import { Theme, Art, Frame } from "theme.slint";
+import { Hub, Page, Dialog, Toast, ToastKind } from "hub.slint";
 import { Panel, Tab, GameButton } from "widgets.slint";
 import { Explore, ExploreState, ModRow } from "explore.slint";
-import { InstallState } from "text.slint";
+import { Installed, InstalledState, InstalledRow } from "installed.slint";
+import { Updates, UpdatesState, UpdateRow } from "updates.slint";
+import { Settings, SettingsState, FirstRun } from "settings.slint";
+import { Overlays, DetailState, PlanState, PlanKind, PlanRow, WaitingState } from "dialogs.slint";
+import { InstallState, Tr } from "text.slint";
 
-export { Theme, Art, Frame, ExploreState, ModRow, InstallState }
-
-export enum Page { explore, installed, updates, settings }
+export { Art, Frame, Hub, Page, Dialog, Toast, ToastKind, ExploreState, ModRow, InstallState }
+export { InstalledState, InstalledRow, UpdatesState, UpdateRow, SettingsState }
+export { DetailState, PlanState, PlanKind, PlanRow, WaitingState }
 
 component PageTab inherits Rectangle {
     in property <Page> page;
-    in property <Page> current;
     in property <string> text;
     in property <image> icon;
     in property <int> icon-k: 3;
     in property <bool> compact;
-    callback selected(page: Page);
+
     min-width: tab.min-width;
     preferred-width: tab.preferred-width;
     tab := Tab {
-        y: root.page == root.current ? 0px : 8px;
+        y: root.page == Hub.page ? 0px : 8px;
         text: root.text;
         icon: root.icon;
         icon-k: root.icon-k;
-        selected: root.page == root.current;
+        selected: root.page == Hub.page;
         compact: root.compact;
-        clicked => { root.selected(root.page); }
+        clicked => { Hub.page = root.page; }
     }
 }
 
 export component AppWindow inherits Window {
-    in-out property <Page> page: Page.explore;
-    in property <int> update-count;
-    in property <bool> smapi-installed: true;
-    /// Play, or install SMAPI when it is missing.
-    callback play();
+    property <Page> page: Hub.page;
+    property <Dialog> dialog: Hub.dialog;
+    changed page => {
+        // The focus may have been on the page that is gone.
+        shortcuts.focus();
+        Hub.page-changed();
+    }
+    changed dialog => {
+        if self.dialog == Dialog.none {
+            shortcuts.focus();
+        }
+    }
 
     title: "Stardew Mod Hub";
     icon: @image-url("icon.png");
@@ -63,13 +74,34 @@ export component AppWindow inherits Window {
         focus-on-click: false;
         focus-on-tab-navigation: false;
 
-        KeyBinding { keys: @keys(Control + "1"); activated => { root.page = Page.explore; } }
-        KeyBinding { keys: @keys(Control + "2"); activated => { root.page = Page.installed; } }
-        KeyBinding { keys: @keys(Control + "3"); activated => { root.page = Page.updates; } }
-        KeyBinding { keys: @keys(Control + "4"); activated => { root.page = Page.settings; } }
+        function go(page: Page) {
+            if Hub.dialog == Dialog.none && !Hub.needs-game {
+                Hub.page = page;
+            }
+        }
+
+        KeyBinding { keys: @keys(Control + "1"); activated => { shortcuts.go(Page.explore); } }
+        KeyBinding { keys: @keys(Control + "2"); activated => { shortcuts.go(Page.installed); } }
+        KeyBinding { keys: @keys(Control + "3"); activated => { shortcuts.go(Page.updates); } }
+        KeyBinding { keys: @keys(Control + "4"); activated => { shortcuts.go(Page.settings); } }
+        KeyBinding {
+            keys: @keys(Control + "f");
+            activated => {
+                if Hub.dialog == Dialog.none {
+                    Hub.find += 1;
+                }
+            }
+        }
+        key-pressed(event) => {
+            if event.text == Key.Escape && Hub.dialog != Dialog.none {
+                Hub.close-dialog();
+                return accept;
+            }
+            reject
+        }
 
         // The panel covers the lower edge of the tabs.
-        HorizontalLayout {
+        if !Hub.needs-game: HorizontalLayout {
             x: 40px;
             y: 20px;
             height: 72px;
@@ -77,19 +109,20 @@ export component AppWindow inherits Window {
             spacing: 4px;
             accessible-role: tab-list;
 
-            PageTab { page: Page.explore; current: root.page; compact: root.width < 1100px; text: @tr("Explore"); icon: Art.search; icon-k: 2; selected(page) => { root.page = page; } }
-            PageTab { page: Page.installed; current: root.page; compact: root.width < 1100px; text: @tr("tab" => "Installed"); icon: Art.backpack; selected(page) => { root.page = page; } }
-            PageTab { page: Page.updates; current: root.page; compact: root.width < 1100px; text: root.update-count > 0 ? @tr("Updates ({})", root.update-count) : @tr("Updates"); icon: Art.mail; selected(page) => { root.page = page; } }
-            PageTab { page: Page.settings; current: root.page; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.gamepad; selected(page) => { root.page = page; } }
+            PageTab { page: Page.explore; compact: root.width < 1100px; text: @tr("Explore"); icon: Art.search; icon-k: 2; }
+            PageTab { page: Page.installed; compact: root.width < 1100px; text: @tr("tab" => "Installed"); icon: Art.backpack; }
+            PageTab { page: Page.updates; compact: root.width < 1100px; text: Hub.update-count > 0 ? @tr("Updates ({})", Hub.update-count) : @tr("Updates"); icon: Art.mail; }
+            PageTab { page: Page.settings; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.gamepad; }
         }
 
-        GameButton {
+        if !Hub.needs-game: GameButton {
             x: parent.width - self.width - 40px;
             y: 24px;
             width: self.preferred-width;
-            text: root.smapi-installed ? @tr("Play") : @tr("Install SMAPI");
+            text: Tr.play(Hub.smapi-installed, Hub.smapi-progress);
             icon: Art.play;
-            clicked => { root.play(); }
+            enabled: Hub.smapi-progress == -2;
+            clicked => { Hub.play(); }
         }
 
         Panel {
@@ -104,10 +137,20 @@ export component AppWindow inherits Window {
                 width: parent.width - 64px;
                 height: parent.height - 64px;
 
-                if root.page == Page.explore: Explore {
+                if Hub.needs-game: FirstRun { }
+                if !Hub.needs-game && Hub.page == Page.explore: Explore {
                     portrait: root.height >= 760px;
                 }
+                if !Hub.needs-game && Hub.page == Page.installed: Installed {
+                    portrait: root.height >= 760px;
+                }
+                if !Hub.needs-game && Hub.page == Page.updates: Updates {
+                    portrait: root.height >= 760px;
+                }
+                if !Hub.needs-game && Hub.page == Page.settings: Settings { }
             }
         }
+
+        Overlays { }
     }
 }

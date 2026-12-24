@@ -1,0 +1,41 @@
+export enum Page { explore, installed, updates, settings }
+
+export enum Dialog { none, detail, plan, waiting }
+
+export enum ToastKind { error, installed, updated, uninstalled }
+
+export struct Toast {
+    id: int,
+    kind: ToastKind,
+    /// Error code.
+    code: string,
+    /// Mod name, or the technical part of an error.
+    detail: string,
+    /// Mods it is about.
+    count: int,
+    undo: bool,
+}
+
+/// State that every page shares.
+export global Hub {
+    in-out property <Page> page: Page.explore;
+    in property <Dialog> dialog: Dialog.none;
+    /// No game folder yet: only the first-run screen shows.
+    in property <bool> needs-game;
+    in property <bool> smapi-installed: true;
+    /// -2: not installing, -1: queued, else percent.
+    in property <int> smapi-progress: -2;
+    in property <int> update-count;
+    in property <[Toast]> toasts;
+    /// Counts Ctrl+F presses; the page's search field takes the focus.
+    in-out property <int> find;
+
+    callback page-changed();
+    callback play();
+    callback install-smapi();
+    callback detect-game();
+    callback choose-game();
+    callback close-dialog();
+    callback undo(id: int);
+    callback dismiss(id: int);
+}

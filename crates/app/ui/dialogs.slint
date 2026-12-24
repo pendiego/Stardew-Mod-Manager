@@ -1,0 +1,405 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Art } from "theme.slint";
+import { Hub, Dialog, Toast, ToastKind } from "hub.slint";
+import { Title, Body, Panel, Bubble, Control, GameButton, ActionButton, Icon, ScrollBar } from "widgets.slint";
+import { InstallState, Tr } from "text.slint";
+
+export global DetailState {
+    in property <string> name;
+    in property <string> author;
+    in property <string> version;
+    in property <image> picture;
+    /// From the compatibility list.
+    in property <string> note;
+    in property <string> broke-in;
+    in property <string> unofficial;
+    in property <string> description;
+    in property <bool> loading;
+    in property <string> requires;
+    in property <bool> has-nexus;
+    in property <bool> has-github;
+    in property <InstallState> state;
+    in property <int> progress;
+
+    callback act();
+    callback open-nexus();
+    callback open-github();
+    callback open-unofficial();
+}
+
+export enum PlanKind { github, enable, nexus, unknown }
+
+export struct PlanRow {
+    kind: PlanKind,
+    name: string,
+    /// Kilobytes to download.
+    size: int,
+    /// `nexus` or `waiting` for the button of a Nexus row.
+    state: InstallState,
+}
+
+export global PlanState {
+    in property <[PlanRow]> rows;
+    in property <int> github;
+    in property <int> enable;
+    in property <int> nexus;
+
+    callback install();
+    callback act(index: int);
+}
+
+export global WaitingState {
+    in property <string> name;
+
+    callback open-page();
+    callback choose-file();
+    callback cancel();
+}
+
+/// Dims the window; `width` and `height` of the box come in multiples of 4px.
+component Modal inherits Rectangle {
+    in property <length> box-width;
+    in property <length> box-height;
+
+    background: Theme.ink.with-alpha(0.6);
+    // Keeps clicks and the wheel from the page behind; a click outside closes.
+    TouchArea {
+        clicked => { Hub.close-dialog(); }
+        scroll-event(event) => { accept }
+    }
+    Panel {
+        x: Math.round((parent.width - self.width) / 2phx) * 1phx;
+        y: Math.round((parent.height - self.height) / 2phx) * 1phx;
+        width: root.box-width;
+        height: root.box-height;
+        TouchArea { }
+        Rectangle {
+            x: 36px;
+            y: 36px;
+            width: parent.width - 72px;
+            height: parent.height - 72px;
+            @children
+        }
+    }
+}
+
+component DetailDialog inherits Modal {
+    box-width: 920px;
+    box-height: Math.min(Math.floor((root.height - 64px) / 4px) * 4px, 640px);
+
+    VerticalLayout {
+        spacing: 16px;
+        HorizontalLayout {
+            height: 216px;
+            spacing: 24px;
+            Rectangle {
+                width: 336px;
+                background: Theme.slot;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: DetailState.picture;
+                    accessible-role: none;
+                }
+            }
+            VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                Title {
+                    text: DetailState.name;
+                    font-size: 24px;
+                    wrap: word-wrap;
+                    max-height: 60px;
+                }
+                Body {
+                    color: Theme.soft;
+                    text: DetailState.author + "  ·  " + DetailState.version;
+                }
+                if DetailState.note != "": Body {
+                    color: Theme.danger;
+                    wrap: word-wrap;
+                    max-height: 60px;
+                    text: DetailState.note;
+                }
+                if DetailState.broke-in != "": Body {
+                    color: Theme.danger;
+                    text: @tr("Stopped working in {}", DetailState.broke-in);
+                }
+                if DetailState.unofficial != "": Body {
+                    color: Theme.danger;
+                    text: @tr("There is an unofficial update: {}", DetailState.unofficial);
+                }
+                if DetailState.requires != "": Body {
+                    wrap: word-wrap;
+                    max-height: 60px;
+                    text: @tr("Needs: {}", DetailState.requires);
+                }
+            }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            flick := Flickable {
+                x: 0px;
+                width: parent.width - 48px;
+                content-width: self.width;
+                content-height: Math.max(self.height, text.preferred-height);
+                text := Body {
+                    x: 0px;
+                    y: 0px;
+                    width: flick.width;
+                    wrap: word-wrap;
+                    vertical-alignment: top;
+                    line-height-factor: 1.1;
+                    overflow: clip;
+                    text: DetailState.loading ? @tr("Loading…") : DetailState.description;
+                }
+            }
+            ScrollBar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content: flick.content-height;
+                page: flick.height;
+                offset <=> flick.content-y;
+            }
+        }
+        HorizontalLayout {
+            height: 48px;
+            spacing: 8px;
+            close := GameButton {
+                modal: true;
+                text: @tr("Close");
+                primary: false;
+                init => { self.focus(); }
+                clicked => { Hub.close-dialog(); }
+                key(event) => {
+                    if event.text == Key.DownArrow || event.text == Key.UpArrow || event.text == Key.PageDown || event.text == Key.PageUp {
+                        flick.content-y = Math.clamp(flick.content-y + (event.text == Key.DownArrow ? -48px
+                            : event.text == Key.UpArrow ? 48px : event.text == Key.PageDown ? -flick.height : flick.height),
+                            flick.height - flick.content-height, 0px);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            if DetailState.has-nexus: GameButton {
+                modal: true;
+                text: "Nexus";
+                primary: false;
+                clicked => { DetailState.open-nexus(); }
+            }
+            if DetailState.has-github: GameButton {
+                modal: true;
+                text: "GitHub";
+                primary: false;
+                clicked => { DetailState.open-github(); }
+            }
+            if DetailState.unofficial != "": GameButton {
+                modal: true;
+                text: @tr("Unofficial update");
+                primary: false;
+                clicked => { DetailState.open-unofficial(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if DetailState.state == InstallState.incompatible: GameButton {
+                modal: true;
+                text: @tr("Install anyway");
+                clicked => { DetailState.act(); }
+            }
+            if DetailState.state != InstallState.incompatible && DetailState.state != InstallState.installed: ActionButton {
+                modal: true;
+                state: DetailState.state;
+                progress: DetailState.progress;
+                clicked => { DetailState.act(); }
+            }
+        }
+    }
+}
+
+component PlanDialog inherits Modal {
+    box-width: 760px;
+    box-height: Math.min(Math.floor((root.height - 64px) / 4px) * 4px,
+        72px + 40px + 48px + 32px + PlanState.rows.length * 56px + (PlanState.nexus > 0 ? 64px : 0px));
+
+    VerticalLayout {
+        spacing: 16px;
+        Title {
+            height: 40px;
+            text: PlanState.github > 0 ? @tr("This is what I'll install") : @tr("This is what's missing");
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            list := ListView {
+                x: 0px;
+                width: parent.width - (bar.visible ? 44px : 0px);
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                for row[i] in PlanState.rows: Rectangle {
+                    height: 56px;
+                    HorizontalLayout {
+                        height: 48px;
+                        y: 4px;
+                        spacing: 12px;
+                        Title {
+                            text: row.name;
+                            font-size: 20px;
+                            horizontal-stretch: 1;
+                        }
+                        if row.kind != PlanKind.nexus: Body {
+                            color: row.kind == PlanKind.unknown ? Theme.danger : Theme.soft;
+                            text: row.kind == PlanKind.github ? @tr("GitHub, {}", Tr.size(row.size))
+                                : row.kind == PlanKind.enable ? @tr("Installed, I'll turn it on")
+                                : @tr("I don't know where to get it");
+                        }
+                        if row.kind == PlanKind.nexus: ActionButton {
+                            modal: true;
+                            state: row.state;
+                            clicked => { PlanState.act(i); }
+                            focus-gained => { list.ensure-row-visible(i, ScrollBehavior.instant); }
+                        }
+                    }
+                }
+            }
+            bar := ScrollBar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content: list.content-height;
+                page: list.visible-height;
+                offset <=> list.content-y;
+            }
+        }
+        if PlanState.nexus > 0: Body {
+            height: 48px;
+            wrap: word-wrap;
+            text: @tr("Mods on Nexus need your click: choose Manual download, then Slow download. I'll install each file as soon as it arrives.");
+        }
+        HorizontalLayout {
+            height: 48px;
+            spacing: 8px;
+            GameButton {
+                modal: true;
+                text: @tr("Close");
+                primary: false;
+                init => { self.focus(); }
+                clicked => { Hub.close-dialog(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if PlanState.github + PlanState.enable > 0: GameButton {
+                modal: true;
+                text: PlanState.github == 0 ? @tr("Turn on") : PlanState.github == 1 ? @tr("Install 1 mod") : @tr("Install {} mods", PlanState.github);
+                clicked => { PlanState.install(); }
+            }
+        }
+    }
+}
+
+component WaitingDialog inherits Modal {
+    box-width: 808px;
+    box-height: 320px;
+
+    VerticalLayout {
+        spacing: 16px;
+        Title {
+            height: 40px;
+            text: @tr("Waiting for {}", WaitingState.name);
+        }
+        Body {
+            vertical-stretch: 1;
+            font-size: 24px;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            text: @tr("Click Manual download, then Slow download on the Nexus page. I'll install the file as soon as it arrives.")
+                + "\n\n" + @tr("You can close this window and keep using the app.");
+        }
+        HorizontalLayout {
+            height: 48px;
+            spacing: 8px;
+            GameButton {
+                modal: true;
+                text: @tr("Close");
+                primary: false;
+                init => { self.focus(); }
+                clicked => { Hub.close-dialog(); }
+            }
+            GameButton {
+                modal: true;
+                text: @tr("Stop waiting");
+                primary: false;
+                clicked => { WaitingState.cancel(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            GameButton {
+                modal: true;
+                text: @tr("Choose file…");
+                primary: false;
+                clicked => { WaitingState.choose-file(); }
+            }
+            GameButton {
+                modal: true;
+                text: @tr("Open page");
+                clicked => { WaitingState.open-page(); }
+            }
+        }
+    }
+}
+
+component ToastView inherits Bubble {
+    in property <Toast> toast;
+
+    width: 520px;
+    height: Theme.grid(content.preferred-height);
+    accessible-role: text;
+    accessible-label: Tr.toast(root.toast.kind, root.toast.code, root.toast.detail, root.toast.count);
+    TouchArea { }
+    content := HorizontalLayout {
+        padding: 20px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Body {
+                text: root.accessible-label;
+                wrap: word-wrap;
+                color: root.toast.kind == ToastKind.error ? Theme.danger : Theme.ink;
+            }
+            if root.toast.kind == ToastKind.error && root.toast.detail != "": Body {
+                text: root.toast.detail;
+                color: Theme.soft;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 4px;
+                if root.toast.undo: GameButton {
+                    modal: true;
+                    text: @tr("Undo");
+                    clicked => { Hub.undo(root.toast.id); }
+                }
+                GameButton {
+                    modal: true;
+                    text: @tr("Close");
+                    primary: false;
+                    clicked => { Hub.dismiss(root.toast.id); }
+                }
+            }
+        }
+    }
+}
+
+/// Covers the whole window.
+export component Overlays inherits Rectangle {
+    if Hub.dialog == Dialog.detail: DetailDialog { }
+    if Hub.dialog == Dialog.plan: PlanDialog { }
+    if Hub.dialog == Dialog.waiting: WaitingDialog { }
+
+    VerticalLayout {
+        x: parent.width - self.width - 56px;
+        y: parent.height - self.height - 56px;
+        width: 520px;
+        height: self.preferred-height;
+        spacing: 8px;
+        for toast in Hub.toasts: ToastView {
+            toast: toast;
+        }
+    }
+}

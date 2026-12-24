@@ -179,7 +179,7 @@ pub(crate) fn has_xnb(dir: &Path) -> io::Result<bool> {
 }
 
 /// The installed copy of `id`, preferring an enabled one.
-pub(crate) fn find<'a>(mods: &'a [InstalledMod], id: &str) -> Option<&'a InstalledMod> {
+pub fn find<'a>(mods: &'a [InstalledMod], id: &str) -> Option<&'a InstalledMod> {
     let mut matches = mods.iter().filter(|m| m.problem.is_none() && m.id.eq_ignore_ascii_case(id));
     let first = matches.next()?;
     if first.enabled { Some(first) } else { Some(matches.find(|m| m.enabled).unwrap_or(first)) }
@@ -335,7 +335,8 @@ pub fn backups(mods_dir: &Path) -> Vec<Backup> {
     backups
 }
 
-fn size(dir: &Path) -> u64 {
+/// Bytes in `dir` and below; 0 when it does not exist.
+pub fn size(dir: &Path) -> u64 {
     fs::read_dir(dir)
         .into_iter()
         .flatten()

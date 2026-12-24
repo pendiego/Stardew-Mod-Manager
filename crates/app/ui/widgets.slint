@@ -1,4 +1,6 @@
 import { Theme, Art, Frame } from "theme.slint";
+import { Hub, Dialog } from "hub.slint";
+import { InstallState, Tr } from "text.slint";
 
 export component Title inherits Text {
     color: Theme.ink;
@@ -135,6 +137,8 @@ export component Control inherits Skin {
     in property <bool> enabled: true;
     /// False leaves it out of Tab navigation, for lists that move with the arrow keys.
     in property <bool> tab-stop: true;
+    /// Part of a dialog or a toast. While a dialog is open, Tab skips everything else.
+    in property <bool> modal;
     /// Distance from the edges to the focus outline; negative is outside.
     in property <length> outline-inset: -4px;
     out property <bool> has-focus <=> scope.has-focus;
@@ -162,7 +166,7 @@ export component Control inherits Skin {
     scope := FocusScope {
         enabled: root.enabled;
         focus-on-click: false;
-        focus-on-tab-navigation: root.tab-stop;
+        focus-on-tab-navigation: root.tab-stop && (root.modal || Hub.dialog == Dialog.none);
         focus-gained => { root.focus-gained(); }
         key-pressed(event) => {
             if event.text == Key.Return || event.text == Key.Space {
@@ -230,6 +234,17 @@ export component GameButton inherits Control {
             overflow: clip;
         }
     }
+}
+
+/// The one button of a mod: says what a click does, or what is going on.
+export component ActionButton inherits GameButton {
+    in property <InstallState> state;
+    in property <int> progress;
+
+    width: 164px;
+    text: Tr.state(root.state, root.progress);
+    primary: root.state == InstallState.install || root.state == InstallState.update
+        || root.state == InstallState.enable || root.state == InstallState.downloading;
 }
 
 /// Joined buttons of which one is selected.
@@ -384,8 +399,14 @@ export component Field inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder;
     in property <image> icon;
+    in property <bool> read-only;
     callback edited(text: string);
-    callback accepted(text: string);
+
+    public function copy() {
+        input.select-all();
+        input.copy();
+        input.clear-selection();
+    }
 
     height: 48px;
     horizontal-stretch: 1;
@@ -432,12 +453,13 @@ export component Field inherits Rectangle {
                 font-size: 20px;
                 vertical-alignment: center;
                 single-line: true;
+                enabled: Hub.dialog == Dialog.none;
+                read-only: root.read-only;
                 text-cursor-width: 4px;
                 selection-background-color: Theme.soft;
                 selection-foreground-color: Theme.light;
                 cursor-position-changed(position) => { self.cursor-x = position.x; }
                 edited => { root.edited(self.text); }
-                accepted => { root.accepted(self.text); }
                 accessible-role: text-input;
                 accessible-label: root.placeholder;
                 accessible-placeholder-text: root.placeholder;
@@ -525,6 +547,29 @@ export component ScrollBar inherits Rectangle {
                 source: Art.scroll-thumb;
                 k: 4;
             }
+        }
+    }
+}
+
+/// Fills an empty list: says why it is empty and what to do about it.
+export component EmptyState inherits VerticalLayout {
+    in property <string> text;
+    in property <string> action;
+    callback clicked();
+
+    alignment: center;
+    spacing: 16px;
+    Body {
+        text: root.text;
+        font-size: 24px;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.action != "": HorizontalLayout {
+        alignment: center;
+        GameButton {
+            text: root.action;
+            clicked => { root.clicked(); }
         }
     }
 }

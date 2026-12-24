@@ -1,0 +1,206 @@
+import { AboutSlint } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Hub, Dialog } from "hub.slint";
+import { Body, Bubble, GameButton, Segmented, Field } from "widgets.slint";
+import { Tr } from "text.slint";
+
+export global SettingsState {
+    in property <string> game-dir;
+    in property <string> downloads-dir;
+    in property <bool> show-adult;
+    /// Empty when SMAPI is not installed.
+    in property <string> smapi-version;
+    in property <string> smapi-latest;
+    in property <string> launch-options;
+    in property <int> index-hours;
+    in property <int> index-mods;
+    in property <bool> refreshing;
+    in property <int> cache-size;
+    in property <int> backup-size;
+    in property <string> app-version;
+
+    callback choose-downloads();
+    callback set-language(code: string);
+    callback set-adult(show: bool);
+    callback refresh-index();
+    callback clear-cache();
+    callback clear-backups();
+}
+
+component Row inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+
+    height: 48px;
+    spacing: 8px;
+    Body {
+        width: 160px;
+        text: root.name;
+    }
+    if root.value != "": Body {
+        horizontal-stretch: 1;
+        color: Theme.soft;
+        text: root.value;
+    }
+    @children
+}
+
+export component Settings inherits Rectangle {
+    property <length> main: root.width - 264px;
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: root.main;
+        alignment: start;
+        spacing: 8px;
+
+        Row {
+            name: @tr("Game folder");
+            value: SettingsState.game-dir;
+            GameButton { text: @tr("Detect"); primary: false; clicked => { Hub.detect-game(); } }
+            GameButton { text: @tr("Choose…"); primary: false; clicked => { Hub.choose-game(); } }
+        }
+        Row {
+            name: @tr("Downloads");
+            value: SettingsState.downloads-dir;
+            GameButton { text: @tr("Choose…"); primary: false; clicked => { SettingsState.choose-downloads(); } }
+        }
+        Row {
+            name: @tr("Language");
+            Rectangle { horizontal-stretch: 1; }
+            Segmented {
+                options: ["Português", "English"];
+                // Translated to "pt" in Portuguese.
+                current: @tr("en") == "pt" ? 0 : 1;
+                selected(i) => { SettingsState.set-language(i == 0 ? "pt" : "en"); }
+            }
+        }
+        Row {
+            name: @tr("Adult mods");
+            Rectangle { horizontal-stretch: 1; }
+            Segmented {
+                options: [@tr("Hide"), @tr("Show")];
+                current: SettingsState.show-adult ? 1 : 0;
+                selected(i) => { SettingsState.set-adult(i == 1); }
+            }
+        }
+        Row {
+            name: "SMAPI";
+            value: SettingsState.smapi-version == "" ? @tr("Not installed")
+                : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("{}, the latest", SettingsState.smapi-version)
+                : @tr("{} ({} is out)", SettingsState.smapi-version, SettingsState.smapi-latest);
+            GameButton {
+                text: Hub.smapi-progress > -2 ? Tr.play(true, Hub.smapi-progress)
+                    : SettingsState.smapi-version == "" ? @tr("Install")
+                    : SettingsState.smapi-version == SettingsState.smapi-latest ? @tr("Reinstall") : @tr("Update");
+                primary: SettingsState.smapi-version != SettingsState.smapi-latest;
+                enabled: Hub.smapi-progress == -2;
+                clicked => { Hub.install-smapi(); }
+            }
+        }
+        Row {
+            name: @tr("Launch options");
+            options := Field {
+                read-only: true;
+                text: SettingsState.launch-options;
+                placeholder: @tr("Launch options");
+            }
+            GameButton {
+                property <bool> done;
+                text: self.done ? @tr("Copied") : @tr("Copy");
+                primary: false;
+                clicked => {
+                    options.copy();
+                    self.done = true;
+                }
+                Timer {
+                    interval: 2s;
+                    running: parent.done;
+                    triggered => { parent.done = false; }
+                }
+            }
+        }
+        Row {
+            name: @tr("Mod list");
+            value: @tr("{} mods, from {}", SettingsState.index-mods, Tr.age(SettingsState.index-hours));
+            GameButton {
+                text: @tr("Refresh");
+                primary: false;
+                enabled: !SettingsState.refreshing;
+                clicked => { SettingsState.refresh-index(); }
+            }
+        }
+        Row {
+            name: @tr("Cache");
+            value: Tr.size(SettingsState.cache-size);
+            GameButton { text: @tr("Clear cache"); primary: false; clicked => { SettingsState.clear-cache(); } }
+        }
+        Row {
+            name: @tr("Old versions");
+            value: Tr.size(SettingsState.backup-size);
+            GameButton {
+                text: @tr("Delete backups");
+                primary: false;
+                enabled: SettingsState.backup-size > 0;
+                clicked => { SettingsState.clear-backups(); }
+            }
+        }
+    }
+
+    Bubble {
+        x: root.main + 24px;
+        y: 0px;
+        width: 240px;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            Body {
+                text: "Stardew Mod Hub " + SettingsState.app-version;
+                wrap: word-wrap;
+            }
+            Body {
+                vertical-stretch: 1;
+                vertical-alignment: top;
+                wrap: word-wrap;
+                line-height-factor: 1.1;
+                text: @tr("Mod data: SMAPI compatibility list by Pathoschild (MIT) and Stardew Valley Wiki contributors (CC BY-NC-SA 3.0).")
+                    + "\n\n" + @tr("The art comes from your own copy of the game.")
+                    + "\n\n" + @tr("Not affiliated with ConcernedApe, SMAPI or Nexus Mods.");
+            }
+            AboutSlint {
+                height: 96px;
+            }
+        }
+    }
+}
+
+/// Shown instead of everything else until there is a game folder.
+export component FirstRun inherits Rectangle {
+    VerticalLayout {
+        width: Math.min(parent.width, 640px);
+        alignment: center;
+        spacing: 24px;
+        Body {
+            text: @tr("Where is Stardew Valley?");
+            font-family: Theme.title-font;
+            font-weight: 700;
+            font-size: 32px;
+            horizontal-alignment: center;
+        }
+        Body {
+            text: @tr("I need the game folder to install mods. It is the one with \"Stardew Valley.dll\" in it.");
+            font-size: 24px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 12px;
+            GameButton { text: @tr("Choose folder…"); clicked => { Hub.choose-game(); } }
+            GameButton { text: @tr("Find it for me"); primary: false; clicked => { Hub.detect-game(); } }
+        }
+    }
+}

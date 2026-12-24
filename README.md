@@ -21,6 +21,7 @@ GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- -
 ## Credits and licences
 
 - Mod compatibility data: the [SMAPI compatibility list](https://github.com/Pathoschild/SmapiCompatibilityList) by Pathoschild ([MIT](https://github.com/Pathoschild/SmapiCompatibilityList/blob/HEAD/LICENSE)) and the [Stardew Valley Wiki](https://stardewvalleywiki.com/Modding:Mod_compatibility) contributors ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)).
+- Fonts: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Jersey 20](https://github.com/scfried/soft-type-jersey) (OFL 1.1).
 - No game assets are included. The app reads textures from your own copy of the game.
 
 The code is under the [MIT licence](LICENSE).

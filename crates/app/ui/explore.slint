@@ -1,7 +1,8 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
-import { Title, Body, Control, GameButton, Segmented, Select, Field, ScrollBar, SideColumn } from "widgets.slint";
+import { Title, Body, Control, GameButton, ActionButton, EmptyState, Segmented, Select, Field, ScrollBar, SideColumn } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
+import { Hub } from "hub.slint";
 
 export struct ModRow {
     id: string,
@@ -27,8 +28,17 @@ export global ExploreState {
     in-out property <string> category;
     out property <[string]> categories: ["", "Gameplay Mechanics", "Characters", "Portraits", "Visuals and Graphics", "Items", "Dialogue", "Miscellaneous", "Livestock and Animals", "Furniture", "User Interface", "Maps", "New Characters", "Clothing", "Buildings", "Crafting", "Crops", "Expansions", "Pets / Horses", "Events", "Modding Tools", "Cheats", "Player", "Fishing", "Audio", "Locations", "Interiors"];
 
-    /// Search, source, sort or category changed.
+    in property <bool> loading;
+    /// Nexus did not answer.
+    in property <bool> failed;
+
+    /// Source, sort or category changed.
     callback query-changed();
+    callback search-edited();
+    /// The end of the list is close.
+    callback near-end();
+    callback need-thumb(index: int);
+    callback retry();
     callback open(index: int);
     callback act(index: int);
 }
@@ -36,6 +46,12 @@ export global ExploreState {
 component ModRowView inherits Control {
     in property <ModRow> mod;
     callback act();
+    callback shown();
+
+    property <string> shown-id: root.mod.id;
+    init => { root.shown(); }
+    // The list reuses a row for another mod.
+    changed shown-id => { root.shown(); }
 
     height: 104px;
     art: Art.row;
@@ -77,13 +93,11 @@ component ModRowView inherits Control {
                 + (root.mod.category != "" ? "  ·  " + Tr.category(root.mod.category) : "");
         }
     }
-    button := GameButton {
+    button := ActionButton {
         x: parent.width - self.width - 20px;
         y: 28px;
-        width: 164px;
-        text: Tr.state(root.mod.state, root.mod.progress);
-        primary: root.mod.state == InstallState.install || root.mod.state == InstallState.update
-            || root.mod.state == InstallState.enable || root.mod.state == InstallState.downloading;
+        state: root.mod.state;
+        progress: root.mod.progress;
         clicked => { root.act(); }
         focus-gained => { root.focus-gained(); }
     }
@@ -91,80 +105,99 @@ component ModRowView inherits Control {
 
 export component Explore inherits Rectangle {
     in property <bool> portrait <=> side.portrait;
+    property <int> find: Hub.find;
+    changed find => { search.focus(); }
+
+    function query() {
+        list.content-y = 0px;
+        ExploreState.query-changed();
+    }
 
     side := SideColumn {
         x: 0px;
         height: 100%;
-        face: Art.pierre;
-        speech: ExploreState.source == 0
+        face: ExploreState.failed ? Art.wizard : Art.pierre;
+        speech: ExploreState.failed ? Tr.error("nexus_unavailable")
+            : !Hub.smapi-installed ? Tr.error("smapi_missing")
+            : ExploreState.source == 0
             ? @tr("Everything here installs in one click, straight from the author's GitHub.")
             : @tr("This is all of Nexus. Some mods need one more click on their page.");
 
-        categories := ListView {
-            // One Tab stop; Up and Down move the choice and the focus with it.
-            property <bool> focus-follows;
-            vertical-scrollbar-policy: always-off;
-            horizontal-scrollbar-policy: always-off;
-            accessible-role: radio-group;
-            for name[i] in ExploreState.categories: Rectangle {
-                height: 36px;
-                entry := Control {
-                    property <bool> chosen: name == ExploreState.category;
-                    x: 0px;
-                    y: 0px;
-                    width: 228px;
-                    height: 32px;
-                    bare: true;
-                    background: self.chosen ? Theme.slot : transparent;
-                    outline-inset: 0px;
-                    tab-stop: self.chosen;
-                    label: Tr.category(name);
-                    accessible-role: radio-button;
-                    accessible-checkable: true;
-                    accessible-checked: self.chosen;
+        below := Rectangle {
+            if ExploreState.failed: GameButton {
+                y: 0px;
+                width: parent.width;
+                text: @tr("Try again");
+                clicked => { ExploreState.retry(); }
+            }
+            categories := ListView {
+                y: ExploreState.failed ? 60px : 0px;
+                height: below.height - self.y;
+                // One Tab stop; Up and Down move the choice and the focus with it.
+                property <bool> focus-follows;
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                accessible-role: radio-group;
+                for name[i] in ExploreState.categories: Rectangle {
+                    height: 36px;
+                    entry := Control {
+                        property <bool> chosen: name == ExploreState.category;
+                        x: 0px;
+                        y: 0px;
+                        width: 228px;
+                        height: 32px;
+                        bare: true;
+                        background: self.chosen ? Theme.slot : transparent;
+                        outline-inset: 0px;
+                        tab-stop: self.chosen;
+                        label: Tr.category(name);
+                        accessible-role: radio-button;
+                        accessible-checkable: true;
+                        accessible-checked: self.chosen;
 
-                    function choose(index: int) {
-                        ExploreState.category = ExploreState.categories[index];
-                        ExploreState.query-changed();
-                    }
-
-                    changed chosen => {
-                        if self.chosen && categories.focus-follows {
-                            categories.focus-follows = false;
-                            self.focus();
+                        function choose(index: int) {
+                            ExploreState.category = ExploreState.categories[index];
+                            root.query();
                         }
-                    }
-                    clicked => { self.choose(i); }
-                    key(event) => {
-                        if event.text == Key.UpArrow || event.text == Key.DownArrow {
-                            if event.text == Key.UpArrow ? i > 0 : i < ExploreState.categories.length - 1 {
-                                categories.focus-follows = true;
-                                self.choose(event.text == Key.UpArrow ? i - 1 : i + 1);
+
+                        changed chosen => {
+                            if self.chosen && categories.focus-follows {
+                                categories.focus-follows = false;
+                                self.focus();
                             }
-                            return accept;
                         }
-                        reject
-                    }
-                    focus-gained => {
-                        // Neighbours too, so the next entry already exists.
-                        categories.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
-                        categories.ensure-row-visible(Math.min(ExploreState.categories.length - 1, i + 1), ScrollBehavior.instant);
-                    }
-                    Body {
-                        x: 12px;
-                        width: parent.width - 24px;
-                        text: Tr.category(name);
+                        clicked => { self.choose(i); }
+                        key(event) => {
+                            if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                                if event.text == Key.UpArrow ? i > 0 : i < ExploreState.categories.length - 1 {
+                                    categories.focus-follows = true;
+                                    self.choose(event.text == Key.UpArrow ? i - 1 : i + 1);
+                                }
+                                return accept;
+                            }
+                            reject
+                        }
+                        focus-gained => {
+                            // Neighbours too, so the next entry already exists.
+                            categories.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                            categories.ensure-row-visible(Math.min(ExploreState.categories.length - 1, i + 1), ScrollBehavior.instant);
+                        }
+                        Body {
+                            x: 12px;
+                            width: parent.width - 24px;
+                            text: Tr.category(name);
+                        }
                     }
                 }
             }
-        }
-        // Shows that the list goes on; the wheel and the arrow keys scroll it.
-        if categories.content-height > categories.visible-height: Rectangle {
-            x: parent.width - 4px;
-            width: 4px;
-            y: Math.round(-categories.content-y / categories.content-height * categories.visible-height / 1phx) * 1phx;
-            height: Math.round(categories.visible-height * categories.visible-height / categories.content-height / 1phx) * 1phx;
-            background: Theme.soft;
+            // Shows that the list goes on; the wheel and the arrow keys scroll it.
+            if categories.content-height > categories.visible-height: Rectangle {
+                x: parent.width - 4px;
+                width: 4px;
+                y: categories.y + Math.round(-categories.content-y / categories.content-height * categories.visible-height / 1phx) * 1phx;
+                height: Math.round(categories.visible-height * categories.visible-height / categories.content-height / 1phx) * 1phx;
+                background: Theme.soft;
+            }
         }
     }
 
@@ -176,22 +209,25 @@ export component Explore inherits Rectangle {
             y: 0px;
             height: 48px;
             spacing: 12px;
-            Field {
+            search := Field {
                 text <=> ExploreState.search;
                 placeholder: @tr("Search mods");
                 icon: Art.search;
-                edited => { ExploreState.query-changed(); }
+                edited => {
+                    list.content-y = 0px;
+                    ExploreState.search-edited();
+                }
             }
             Segmented {
                 options: root.width < 1040px ? [@tr("1 click"), @tr("All")] : [@tr("1 click (GitHub)"), @tr("All (Nexus)")];
                 current <=> ExploreState.source;
-                selected => { ExploreState.query-changed(); }
+                selected => { root.query(); }
             }
             Select {
                 name: @tr("Sort by");
                 options: [@tr("Most downloaded"), @tr("Recently updated"), @tr("Newest"), @tr("Most endorsed"), @tr("Name")];
                 current <=> ExploreState.sort;
-                selected => { ExploreState.query-changed(); }
+                selected => { root.query(); }
             }
         }
 
@@ -202,6 +238,11 @@ export component Explore inherits Rectangle {
             height: parent.height - self.y;
             vertical-scrollbar-policy: always-off;
             horizontal-scrollbar-policy: always-off;
+            changed content-y => {
+                if self.content-height + self.content-y - self.visible-height < 600px {
+                    ExploreState.near-end();
+                }
+            }
             for mod[i] in ExploreState.rows: Rectangle {
                 height: 108px;
                 ModRowView {
@@ -209,11 +250,24 @@ export component Explore inherits Rectangle {
                     mod: mod;
                     clicked => { ExploreState.open(i); }
                     act => { ExploreState.act(i); }
+                    shown => { ExploreState.need-thumb(i); }
                     focus-gained => {
                         list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
                         list.ensure-row-visible(Math.min(ExploreState.rows.length - 1, i + 1), ScrollBehavior.instant);
                     }
                 }
+            }
+        }
+        if ExploreState.rows.length == 0 && !ExploreState.failed: EmptyState {
+            y: list.y;
+            width: list.width;
+            height: list.height;
+            text: ExploreState.loading ? @tr("Looking for mods…") : @tr("No mods match your search.");
+            action: ExploreState.loading ? "" : @tr("Clear search");
+            clicked => {
+                ExploreState.search = "";
+                ExploreState.category = "";
+                root.query();
             }
         }
         ScrollBar {

@@ -1,0 +1,123 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Art } from "theme.slint";
+import { Hub, Page } from "hub.slint";
+import { Title, Body, RowFrame, GameButton, ActionButton, EmptyState, ScrollBar, SideColumn } from "widgets.slint";
+import { InstallState, Tr } from "text.slint";
+
+export struct UpdateRow {
+    name: string,
+    old: string,
+    new: string,
+    /// GitHub, Nexus, or a web site.
+    source: string,
+    state: InstallState,
+    progress: int,
+}
+
+export global UpdatesState {
+    in property <[UpdateRow]> rows;
+    in property <bool> checking;
+
+    callback act(index: int);
+    callback update-all();
+    callback check();
+}
+
+export component Updates inherits Rectangle {
+    in property <bool> portrait <=> side.portrait;
+
+    side := SideColumn {
+        x: 0px;
+        height: 100%;
+        face: Art.robin;
+        speech: UpdatesState.checking ? @tr("Let me see if anything new came out…")
+            : UpdatesState.rows.length == 0 ? @tr("Nothing to do here today.")
+            : @tr("Updating a mod keeps its settings.");
+    }
+
+    Rectangle {
+        x: 264px;
+        width: parent.width - self.x;
+
+        HorizontalLayout {
+            y: 0px;
+            height: 48px;
+            spacing: 12px;
+            Title {
+                horizontal-stretch: 1;
+                text: UpdatesState.checking ? @tr("Checking…")
+                    : UpdatesState.rows.length == 0 ? @tr("No updates")
+                    : UpdatesState.rows.length == 1 ? @tr("1 update") : @tr("{} updates", UpdatesState.rows.length);
+            }
+            GameButton {
+                text: @tr("Check again");
+                primary: false;
+                enabled: !UpdatesState.checking;
+                clicked => { UpdatesState.check(); }
+            }
+            GameButton {
+                text: @tr("Update all");
+                enabled: UpdatesState.rows.length > 0;
+                clicked => { UpdatesState.update-all(); }
+            }
+        }
+
+        list := ListView {
+            x: 0px;
+            y: 64px;
+            width: parent.width - 44px;
+            height: parent.height - self.y;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            for mod[i] in UpdatesState.rows: Rectangle {
+                height: 84px;
+                RowFrame {
+                    y: 0px;
+                    height: 80px;
+                    VerticalLayout {
+                        x: 20px;
+                        y: 12px;
+                        width: button.x - 16px - self.x;
+                        height: 56px;
+                        Title {
+                            height: 32px;
+                            text: mod.name;
+                        }
+                        Body {
+                            height: 24px;
+                            color: Theme.soft;
+                            text: "\{mod.old} > \{mod.new}  ·  \{mod.source}";
+                        }
+                    }
+                    button := ActionButton {
+                        x: parent.width - self.width - 20px;
+                        y: 16px;
+                        state: mod.state;
+                        progress: mod.progress;
+                        clicked => { UpdatesState.act(i); }
+                        focus-gained => {
+                            list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                            list.ensure-row-visible(Math.min(UpdatesState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                        }
+                    }
+                }
+            }
+        }
+        if UpdatesState.rows.length == 0 && !UpdatesState.checking: EmptyState {
+            y: list.y;
+            width: list.width;
+            height: list.height;
+            text: @tr("Everything is up to date.");
+            action: @tr("Find mods");
+            clicked => { Hub.page = Page.explore; }
+        }
+        ScrollBar {
+            x: parent.width - self.width;
+            y: list.y;
+            height: list.height;
+            content: list.content-height;
+            page: list.visible-height;
+            offset <=> list.content-y;
+        }
+    }
+}

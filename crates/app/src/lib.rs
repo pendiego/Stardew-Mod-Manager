@@ -1,16 +1,52 @@
 slint::include_modules!();
 
 pub mod art;
+mod catalog;
+mod ops;
+mod settings;
+mod state;
+mod thumbs;
+
+use std::fs::File;
 
 use slint::ComponentHandle;
 
+pub(crate) static INDEX: &[u8] = include_bytes!("../../../index/index.json");
+
 pub fn run() -> Result<(), slint::PlatformError> {
+    let dirs = settings::Dirs::find();
+    let _ = std::fs::create_dir_all(&dirs.config);
+    let lock = File::options().create(true).write(true).truncate(false).open(dirs.config.join("lock"));
+    // Two instances would write to the same mods folder, and each deletes what it takes for the
+    // leftovers of an interrupted install.
+    if lock.as_ref().is_ok_and(|l| matches!(l.try_lock(), Err(std::fs::TryLockError::WouldBlock))) {
+        show_running_instance();
+        return Ok(());
+    }
     let ui = AppWindow::new()?;
-    let weak = ui.as_weak();
-    std::thread::spawn(move || {
-        // Without the game or with unreadable textures the interface keeps its plain style.
-        let Some(Ok(pieces)) = hub_core::game::find().map(|dir| art::load(&dir)) else { return };
-        let _ = weak.upgrade_in_event_loop(move |ui| art::apply(&ui.global::<Art>(), pieces));
-    });
+    state::start(&ui, dirs);
     ui.run()
 }
+
+#[cfg(windows)]
+fn show_running_instance() {
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn FindWindowW(class: *const u16, title: *const u16) -> *mut std::ffi::c_void;
+        fn ShowWindow(window: *mut std::ffi::c_void, command: i32) -> i32;
+        fn SetForegroundWindow(window: *mut std::ffi::c_void) -> i32;
+    }
+    const SW_RESTORE: i32 = 9;
+    let title: Vec<u16> = "Stardew Mod Hub\0".encode_utf16().collect();
+    // SAFETY: `title` is NUL-terminated, and the handle is used only when it is not null.
+    unsafe {
+        let window = FindWindowW(std::ptr::null(), title.as_ptr());
+        if !window.is_null() {
+            ShowWindow(window, SW_RESTORE);
+            SetForegroundWindow(window);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn show_running_instance() {}

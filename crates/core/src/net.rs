@@ -37,16 +37,21 @@ fn error(e: ureq::Error) -> Error {
     }
 }
 
-fn read_all(mut response: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>> {
-    response.body_mut().with_config().limit(MAX_BODY).read_to_vec().map_err(error)
+fn read_all(mut response: ureq::http::Response<ureq::Body>, limit: u64) -> Result<Vec<u8>> {
+    response.body_mut().with_config().limit(limit).read_to_vec().map_err(error)
 }
 
 pub fn get_bytes(url: &str, headers: &[(&str, &str)]) -> Result<Vec<u8>> {
+    get_limited(url, headers, MAX_BODY)
+}
+
+/// Fails when the body is larger than `limit`.
+pub fn get_limited(url: &str, headers: &[(&str, &str)], limit: u64) -> Result<Vec<u8>> {
     let mut request = agent().get(url);
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
-    read_all(request.config().timeout_recv_body(Some(TIMEOUT)).build().call().map_err(error)?)
+    read_all(request.config().timeout_recv_body(Some(TIMEOUT)).build().call().map_err(error)?, limit)
 }
 
 pub fn get_json<T: DeserializeOwned>(url: &str, headers: &[(&str, &str)]) -> Result<T> {
@@ -59,7 +64,7 @@ pub fn post_json<T: DeserializeOwned>(url: &str, body: &impl Serialize, headers:
         request = request.header(*name, *value);
     }
     let response = request.config().timeout_recv_body(Some(TIMEOUT)).build().send_json(body).map_err(error)?;
-    serde_json::from_slice(&read_all(response)?).map_err(|e| Error::new("http", e.to_string()))
+    serde_json::from_slice(&read_all(response, MAX_BODY)?).map_err(|e| Error::new("http", e.to_string()))
 }
 
 /// Bytes `start..=end` and the total size of the file. Fails unless the server answers 206.
@@ -82,7 +87,7 @@ pub fn range(url: &str, start: u64, end: u64) -> Result<(Vec<u8>, u64)> {
         .and_then(|v| v.rsplit('/').next())
         .and_then(|v| v.parse().ok())
         .ok_or_else(|| Error::new("http", "missing Content-Range"))?;
-    Ok((read_all(response)?, total))
+    Ok((read_all(response, MAX_BODY)?, total))
 }
 
 /// Downloads into `<dest>.part`, resumes up to 3 times, verifies size and SHA-256 (hex), then renames.

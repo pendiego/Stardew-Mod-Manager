@@ -12,13 +12,10 @@ use crate::{Error, Result};
 
 const EXPIRY: Duration = Duration::from_secs(30 * 60);
 
-/// The page the user downloads from. `file_id` from `nexus::main_file`.
-pub fn page_url(nexus_id: u32, file_id: Option<u64>) -> String {
-    let page = format!("https://www.nexusmods.com/stardewvalley/mods/{nexus_id}?tab=files");
-    match file_id {
-        Some(file) => format!("{page}&file_id={file}"),
-        None => page,
-    }
+/// The page the user downloads from. Not the page of one file (`&file_id=`): signed-out visitors
+/// get an empty tab there, without the link to log in.
+pub fn page_url(nexus_id: u32) -> String {
+    format!("https://www.nexusmods.com/stardewvalley/mods/{nexus_id}?tab=files")
 }
 
 #[derive(Debug, Default)]

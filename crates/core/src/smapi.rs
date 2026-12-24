@@ -40,8 +40,10 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
     let key: Vec<u8> = "ProductVersion".encode_utf16().flat_map(u16::to_le_bytes).collect();
     let start = dll.windows(key.len()).position(|w| w == key)? + key.len();
     let value: Vec<u16> = dll[start..]
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
         .skip_while(|&c| c == 0)
         .take_while(|&c| c != 0)
         .collect();
@@ -168,6 +170,11 @@ pub fn updates(
     });
     let answer: Vec<ApiMod> = net::post_json(API, &body, &[])?;
     Ok(merge(installed, index, &answer))
+}
+
+/// The updates the index alone knows of, for when smapi.io cannot be reached.
+pub fn index_updates(installed: &[InstalledMod], index: &Index) -> Vec<Update> {
+    merge(installed, index, &[])
 }
 
 /// `version` when smapi.io accepts it, else empty: one it rejects empties the whole answer.

@@ -1,3 +1,5 @@
+import { ToastKind } from "hub.slint";
+
 export enum InstallState {
     queued,
     downloading,
@@ -22,6 +24,61 @@ export global Tr {
         if state == InstallState.incompatible { return @tr("Incompatible"); }
         if state == InstallState.install { return @tr("Install"); }
         return @tr("On Nexus");
+    }
+
+    /// The technical detail goes under it.
+    public pure function error(code: string) -> string {
+        if code == "game_not_found" { return @tr("I couldn't find Stardew Valley. Choose its folder yourself."); }
+        if code == "not_a_game_dir" { return @tr("That folder doesn't have Stardew Valley in it."); }
+        if code == "smapi_missing" { return @tr("SMAPI is missing. Install it to play with mods."); }
+        if code == "game_running" { return @tr("I couldn't change the mod folder. Close Stardew Valley and try again."); }
+        if code == "network" { return @tr("I couldn't connect. Check your internet and try again."); }
+        if code == "http" { return @tr("The site didn't answer as expected. Try again later."); }
+        if code == "bad_archive" { return @tr("I couldn't read this file. It may be damaged."); }
+        if code == "unsafe_archive" { return @tr("I didn't install this file because it isn't safe."); }
+        if code == "unsupported_archive" { return @tr("I can only install zip, 7z and rar files."); }
+        if code == "no_manifest" { return @tr("There is no SMAPI mod in this file."); }
+        if code == "xnb_mod" { return @tr("This is an old XNB mod. It replaces game files, so I can't install it."); }
+        if code == "checksum" { return @tr("The download arrived damaged. Try again."); }
+        if code == "folder_exists" { return @tr("There is already a folder with that name in Mods."); }
+        if code == "nexus_unavailable" { return @tr("Nexus isn't answering right now."); }
+        if code == "downloads_dir_missing" { return @tr("I couldn't find your Downloads folder. Choose it in Settings."); }
+        if code == "io" { return @tr("I couldn't read or write a file."); }
+        return code;
+    }
+
+    /// Why an installed mod does not work. `names` are the mods it misses.
+    public pure function problem(code: string, names: string) -> string {
+        if code == "missing" { return @tr("Missing: {}", names); }
+        if code == "no_manifest" { return @tr("Not a mod: it has no manifest.json"); }
+        if code == "xnb_mod" { return @tr("Old XNB mod: SMAPI can't load it"); }
+        if code == "empty" { return @tr("Empty folder"); }
+        if code == "io" { return @tr("I couldn't read this folder"); }
+        return "";
+    }
+
+    public pure function toast(kind: ToastKind, code: string, name: string, count: int) -> string {
+        if kind == ToastKind.error { return error(code); }
+        if kind == ToastKind.installed { return count == 1 ? @tr("{} is installed.", name) : @tr("{} mods are installed.", count); }
+        if kind == ToastKind.updated { return count == 1 ? @tr("{} was updated.", name) : @tr("{} mods were updated.", count); }
+        return @tr("{} was removed.", name);
+    }
+
+    public pure function size(kilobytes: int) -> string {
+        if kilobytes >= 1024 { return @tr("{} MB", Math.round(kilobytes / 102.4) / 10); }
+        return @tr("{} KB", kilobytes);
+    }
+
+    public pure function age(hours: int) -> string {
+        if hours < 1 { return @tr("less than an hour ago"); }
+        if hours < 48 { return @tr("{} h ago", hours); }
+        return @tr("{} days ago", Math.floor(hours / 24));
+    }
+
+    public pure function play(installed: bool, progress: int) -> string {
+        if progress == -1 { return @tr("Queued"); }
+        if progress >= 0 { return "\{progress}%"; }
+        return installed ? @tr("Play") : @tr("Install SMAPI");
     }
 
     public pure function downloads(count: int) -> string {

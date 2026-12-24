@@ -179,3 +179,354 @@ msgstr "Jogar"
 
 msgid "Install SMAPI"
 msgstr "Instalar SMAPI"
+
+msgid "1 mod is on."
+msgstr "1 mod ligado."
+
+msgid "1 needs your attention."
+msgstr "1 precisa de atenção."
+
+msgid "1 update"
+msgstr "1 atualização"
+
+msgid "Add file…"
+msgstr "Adicionar arquivo…"
+
+msgid "Adult mods"
+msgstr "Mods adultos"
+
+msgid "Cache"
+msgstr "Cache"
+
+msgid "Check again"
+msgstr "Verificar de novo"
+
+msgid "Checking…"
+msgstr "Verificando…"
+
+msgid "Choose file…"
+msgstr "Escolher arquivo…"
+
+msgid "Choose folder…"
+msgstr "Escolher pasta…"
+
+msgid "Choose…"
+msgstr "Escolher…"
+
+msgid "Clear cache"
+msgstr "Limpar cache"
+
+msgid "Clear search"
+msgstr "Limpar busca"
+
+msgid "Click Manual download, then Slow download on the Nexus page. I'll install the file as soon as it arrives."
+msgstr "Clique em Manual download e depois em Slow download na página do Nexus. Eu instalo assim que o arquivo chegar."
+
+msgid "Close"
+msgstr "Fechar"
+
+msgid "Content pack"
+msgstr "Pacote de conteúdo"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Copy"
+msgstr "Copiar"
+
+msgid "Delete backups"
+msgstr "Apagar backups"
+
+msgid "Detect"
+msgstr "Detectar"
+
+msgid "Downloads"
+msgstr "Downloads"
+
+msgid "Empty folder"
+msgstr "Pasta vazia"
+
+msgid "Everything is up to date."
+msgstr "Está tudo atualizado."
+
+msgid "Everything looks good!"
+msgstr "Tudo certo por aqui!"
+
+msgid "Find it for me"
+msgstr "Procurar pra mim"
+
+msgid "Find mods"
+msgstr "Procurar mods"
+
+msgid "Folder"
+msgstr "Pasta"
+
+msgid "Game folder"
+msgstr "Pasta do jogo"
+
+msgid "GitHub, {}"
+msgstr "GitHub, {}"
+
+msgid "Hide"
+msgstr "Esconder"
+
+msgid "I can only install zip, 7z and rar files."
+msgstr "Só consigo instalar arquivos zip, 7z e rar."
+
+msgid "I couldn't change the mod folder. Close Stardew Valley and try again."
+msgstr "Não consegui mexer na pasta do mod. Feche o Stardew Valley e tente de novo."
+
+msgid "I couldn't connect. Check your internet and try again."
+msgstr "Não consegui conectar. Confira sua internet e tente de novo."
+
+msgid "I couldn't find Stardew Valley. Choose its folder yourself."
+msgstr "Não encontrei o Stardew Valley. Escolha a pasta dele você mesmo."
+
+msgid "I couldn't find your Downloads folder. Choose it in Settings."
+msgstr "Não encontrei sua pasta de downloads. Escolha ela nos Ajustes."
+
+msgid "I couldn't read or write a file."
+msgstr "Não consegui ler ou gravar um arquivo."
+
+msgid "I couldn't read this file. It may be damaged."
+msgstr "Não consegui ler este arquivo. Ele pode estar com defeito."
+
+msgid "I couldn't read this folder"
+msgstr "Não consegui ler esta pasta"
+
+msgid "I didn't install this file because it isn't safe."
+msgstr "Não instalei este arquivo porque ele não é seguro."
+
+msgid "I don't know where to get it"
+msgstr "Não sei onde encontrar"
+
+msgid "I need the game folder to install mods. It is the one with \"Stardew Valley.dll\" in it."
+msgstr "Preciso da pasta do jogo para instalar os mods. É a que tem o arquivo \"Stardew Valley.dll\"."
+
+msgid "Install 1 mod"
+msgstr "Instalar 1 mod"
+
+msgid "Install anyway"
+msgstr "Instalar mesmo assim"
+
+msgid "Install {} mods"
+msgstr "Instalar {} mods"
+
+msgid "Installed, I'll turn it on"
+msgstr "Já instalado, vou ligar"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Let me see if anything new came out…"
+msgstr "Deixa eu ver se saiu alguma novidade…"
+
+msgid "Loading…"
+msgstr "Carregando…"
+
+msgid "Looking for mods…"
+msgstr "Procurando mods…"
+
+msgid "Missing: {}"
+msgstr "Falta: {}"
+
+msgid "Mod"
+msgstr "Mod"
+
+msgid "Mod data: SMAPI compatibility list by Pathoschild (MIT) and Stardew Valley Wiki contributors (CC BY-NC-SA 3.0)."
+msgstr "Dados dos mods: lista de compatibilidade do SMAPI, de Pathoschild (MIT), e colaboradores da Stardew Valley Wiki (CC BY-NC-SA 3.0)."
+
+msgid "Mod list"
+msgstr "Lista de mods"
+
+msgid "Mods folder"
+msgstr "Pasta Mods"
+
+msgid "Mods on Nexus need your click: choose Manual download, then Slow download. I'll install each file as soon as it arrives."
+msgstr "Os mods do Nexus precisam do seu clique: escolha Manual download e depois Slow download. Eu instalo cada arquivo assim que chegar."
+
+msgid "Needs: {}"
+msgstr "Precisa de: {}"
+
+msgid "Nexus isn't answering right now."
+msgstr "O Nexus não está respondendo agora."
+
+msgid "No installed mod matches your search."
+msgstr "Nenhum mod instalado combina com a busca."
+
+msgid "No mods installed yet."
+msgstr "Nenhum mod instalado ainda."
+
+msgid "No mods match your search."
+msgstr "Nenhum mod combina com a busca."
+
+msgid "No updates"
+msgstr "Nada para atualizar"
+
+msgid "Not a mod: it has no manifest.json"
+msgstr "Não é um mod: falta o manifest.json"
+
+msgid "Not affiliated with ConcernedApe, SMAPI or Nexus Mods."
+msgstr "Sem vínculo com ConcernedApe, SMAPI ou Nexus Mods."
+
+msgid "Not installed"
+msgstr "Não instalado"
+
+msgid "Nothing to do here today."
+msgstr "Nada para fazer por aqui hoje."
+
+msgid "Old XNB mod: SMAPI can't load it"
+msgstr "Mod XNB antigo: o SMAPI não carrega"
+
+msgid "Old versions"
+msgstr "Versões antigas"
+
+msgid "Open Mods folder"
+msgstr "Abrir pasta Mods"
+
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgid "Open page"
+msgstr "Abrir página"
+
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgid "Reinstall"
+msgstr "Reinstalar"
+
+msgid "SMAPI is missing. Install it to play with mods."
+msgstr "Falta o SMAPI. Instale para jogar com mods."
+
+msgid "Search installed mods"
+msgstr "Buscar nos instalados"
+
+msgid "Show"
+msgstr "Mostrar"
+
+msgid "Launch options"
+msgstr "Opções na Steam"
+
+msgid "Stop waiting"
+msgstr "Parar de esperar"
+
+msgid "Stopped working in {}"
+msgstr "Parou de funcionar na {}"
+
+msgid "That folder doesn't have Stardew Valley in it."
+msgstr "O Stardew Valley não está nessa pasta."
+
+msgid "The art comes from your own copy of the game."
+msgstr "A arte vem da sua própria cópia do jogo."
+
+msgid "The download arrived damaged. Try again."
+msgstr "O download chegou com defeito. Tente de novo."
+
+msgid "The site didn't answer as expected. Try again later."
+msgstr "O site não respondeu como deveria. Tente mais tarde."
+
+msgid "There is already a folder with that name in Mods."
+msgstr "Já existe uma pasta com esse nome em Mods."
+
+msgid "There is an unofficial update: {}"
+msgstr "Existe uma atualização não oficial: {}"
+
+msgid "There is no SMAPI mod in this file."
+msgstr "Não tem nenhum mod de SMAPI neste arquivo."
+
+msgid "This is an old XNB mod. It replaces game files, so I can't install it."
+msgstr "Este é um mod XNB antigo. Ele troca arquivos do jogo, então não consigo instalar."
+
+msgid "This is what I'll install"
+msgstr "Vou instalar isto aqui"
+
+msgid "This is what's missing"
+msgstr "É isto que está faltando"
+
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgid "Turn on"
+msgstr "Ligar"
+
+msgid "Turned off"
+msgstr "Desligado"
+
+msgid "Undo"
+msgstr "Desfazer"
+
+msgid "Uninstall"
+msgstr "Desinstalar"
+
+msgid "Unofficial update"
+msgstr "Versão não oficial"
+
+msgid "Update all"
+msgstr "Atualizar tudo"
+
+msgid "Waiting for {}"
+msgstr "Esperando {}"
+
+msgid "Where is Stardew Valley?"
+msgstr "Onde está o Stardew Valley?"
+
+msgid "You can close this window and keep using the app."
+msgstr "Pode fechar esta janela e continuar usando o app."
+
+msgid "Your mods will show up here."
+msgstr "Seus mods vão aparecer aqui."
+
+msgid "Updating a mod keeps its settings."
+msgstr "Atualizar um mod não mexe nas configurações dele."
+
+msgid "en"
+msgstr "pt"
+
+msgid "less than an hour ago"
+msgstr "menos de uma hora atrás"
+
+msgid "{} ({} is out)"
+msgstr "{} (já saiu a {})"
+
+msgid "{} KB"
+msgstr "{} KB"
+
+msgid "{} MB"
+msgstr "{} MB"
+
+msgid "{} days ago"
+msgstr "{} dias atrás"
+
+msgid "{} h ago"
+msgstr "{} h atrás"
+
+msgid "{} is installed."
+msgstr "{} foi instalado."
+
+msgid "{} mods are installed."
+msgstr "{} mods foram instalados."
+
+msgid "{} mods are on."
+msgstr "{} mods ligados."
+
+msgid "{} mods were updated."
+msgstr "{} mods foram atualizados."
+
+msgid "{} mods, from {}"
+msgstr "{} mods, de {}"
+
+msgid "{} need your attention."
+msgstr "{} precisam de atenção."
+
+msgid "{} updates"
+msgstr "{} atualizações"
+
+msgid "{} was removed."
+msgstr "{} foi removido."
+
+msgid "{} was updated."
+msgstr "{} foi atualizado."
+
+msgid "{}, the latest"
+msgstr "{}, a mais nova"

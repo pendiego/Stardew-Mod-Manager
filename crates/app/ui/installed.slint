@@ -1,0 +1,250 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Art } from "theme.slint";
+import { Hub, Page } from "hub.slint";
+import { Title, Body, RowFrame, Control, GameButton, EmptyState, Field, Icon, ScrollBar, SideColumn } from "widgets.slint";
+import { Tr } from "text.slint";
+
+export struct InstalledRow {
+    name: string,
+    author: string,
+    version: string,
+    content-pack: bool,
+    enabled: bool,
+    /// See `Tr.problem`; empty when it works.
+    problem: string,
+    /// Names of the mods it misses.
+    missing: string,
+    /// An operation on it is queued or running.
+    busy: bool,
+}
+
+export global InstalledState {
+    in property <[InstalledRow]> rows;
+    /// All mods, also those the search hides.
+    in property <int> total;
+    in property <int> active;
+    in property <int> problems;
+    in-out property <string> search;
+
+    callback search-edited();
+    callback toggle(index: int);
+    callback fix(index: int);
+    callback open-folder(index: int);
+    callback uninstall(index: int);
+    callback add-file();
+    callback open-mods();
+}
+
+component Switch inherits Control {
+    in property <bool> on;
+
+    width: 48px;
+    height: 48px;
+    bare: true;
+    outline-inset: 0px;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+
+    if Art.loaded: Icon {
+        width: 100%;
+        height: 100%;
+        source: root.on ? Art.check-on : Art.check-off;
+        k: 4;
+    }
+    if !Art.loaded: Rectangle {
+        x: 8px;
+        y: 8px;
+        width: 32px;
+        height: 32px;
+        border-width: 4px;
+        border-color: Theme.soft;
+        background: Theme.light;
+        if root.on: Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 16px;
+            height: 16px;
+            background: Theme.ok;
+        }
+    }
+}
+
+component InstalledRowView inherits RowFrame {
+    in property <InstalledRow> mod;
+    /// No room for every button.
+    in property <bool> compact;
+    callback focus-gained();
+    callback toggle();
+    callback fix();
+    callback open-folder();
+    callback uninstall();
+
+    /// A folder without a readable mod cannot be switched on or off.
+    property <bool> valid: root.mod.problem == "" || root.mod.problem == "missing";
+    property <bool> fixable: root.mod.problem == "missing";
+
+    height: 104px;
+
+    if root.valid: Switch {
+        x: 16px;
+        y: 28px;
+        label: root.mod.name;
+        on: root.mod.enabled;
+        enabled: !root.mod.busy;
+        clicked => { root.toggle(); }
+        focus-gained => { root.focus-gained(); }
+    }
+    if !root.valid && Art.loaded: Icon {
+        x: 16px;
+        y: 28px;
+        width: 48px;
+        height: 48px;
+        source: Art.alert;
+    }
+    VerticalLayout {
+        x: 76px;
+        y: 12px;
+        width: buttons.x - 16px - self.x;
+        height: 80px;
+        Title {
+            height: 32px;
+            text: root.mod.name;
+            opacity: root.mod.enabled ? 1 : 0.6;
+        }
+        Body {
+            height: 24px;
+            color: Theme.soft;
+            text: !root.valid ? ""
+                : (root.mod.content-pack ? @tr("Content pack") : @tr("Mod")) + "  ·  " + root.mod.version
+                    + (root.mod.author != "" ? "  ·  " + root.mod.author : "");
+        }
+        Body {
+            height: 24px;
+            color: root.mod.problem != "" ? Theme.danger : Theme.soft;
+            text: root.mod.problem != "" ? Tr.problem(root.mod.problem, root.mod.missing)
+                : root.mod.enabled ? "" : @tr("Turned off");
+        }
+    }
+    buttons := HorizontalLayout {
+        x: parent.width - self.width - 20px;
+        y: 28px;
+        width: self.preferred-width;
+        height: 48px;
+        spacing: 4px;
+        if root.fixable: GameButton {
+            text: @tr("Install");
+            enabled: !root.mod.busy;
+            clicked => { root.fix(); }
+            focus-gained => { root.focus-gained(); }
+        }
+        if !root.compact || !root.fixable: GameButton {
+            text: root.compact ? @tr("Folder") : @tr("Open folder");
+            primary: false;
+            clicked => { root.open-folder(); }
+            focus-gained => { root.focus-gained(); }
+        }
+        GameButton {
+            text: @tr("Uninstall");
+            primary: false;
+            enabled: !root.mod.busy;
+            clicked => { root.uninstall(); }
+            focus-gained => { root.focus-gained(); }
+        }
+    }
+}
+
+export component Installed inherits Rectangle {
+    in property <bool> portrait <=> side.portrait;
+    property <int> find: Hub.find;
+    changed find => { search.focus(); }
+
+    side := SideColumn {
+        x: 0px;
+        height: 100%;
+        face: Art.robin;
+        speech: !Hub.smapi-installed ? Tr.error("smapi_missing")
+            : InstalledState.total == 0 ? @tr("Your mods will show up here.")
+            : (InstalledState.active == 1 ? @tr("1 mod is on.") : @tr("{} mods are on.", InstalledState.active)) + " "
+                + (InstalledState.problems == 0 ? @tr("Everything looks good!")
+                    : InstalledState.problems == 1 ? @tr("1 needs your attention.")
+                    : @tr("{} need your attention.", InstalledState.problems));
+    }
+
+    Rectangle {
+        x: 264px;
+        width: parent.width - self.x;
+
+        HorizontalLayout {
+            y: 0px;
+            height: 48px;
+            spacing: 12px;
+            search := Field {
+                text <=> InstalledState.search;
+                placeholder: @tr("Search installed mods");
+                icon: Art.search;
+                edited => {
+                    list.content-y = 0px;
+                    InstalledState.search-edited();
+                }
+            }
+            GameButton {
+                text: @tr("Add file…");
+                clicked => { InstalledState.add-file(); }
+            }
+            GameButton {
+                text: root.width < 1040px ? @tr("Mods folder") : @tr("Open Mods folder");
+                primary: false;
+                clicked => { InstalledState.open-mods(); }
+            }
+        }
+
+        list := ListView {
+            x: 0px;
+            y: 64px;
+            width: parent.width - 44px;
+            height: parent.height - self.y;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            for mod[i] in InstalledState.rows: Rectangle {
+                height: 108px;
+                InstalledRowView {
+                    y: 0px;
+                    mod: mod;
+                    compact: root.width < 1040px;
+                    toggle => { InstalledState.toggle(i); }
+                    fix => { InstalledState.fix(i); }
+                    open-folder => { InstalledState.open-folder(i); }
+                    uninstall => { InstalledState.uninstall(i); }
+                    focus-gained => {
+                        list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                        list.ensure-row-visible(Math.min(InstalledState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                    }
+                }
+            }
+        }
+        if InstalledState.rows.length == 0: EmptyState {
+            y: list.y;
+            width: list.width;
+            height: list.height;
+            text: InstalledState.total == 0 ? @tr("No mods installed yet.") : @tr("No installed mod matches your search.");
+            action: InstalledState.total == 0 ? @tr("Find mods") : @tr("Clear search");
+            clicked => {
+                if InstalledState.total == 0 {
+                    Hub.page = Page.explore;
+                } else {
+                    InstalledState.search = "";
+                    InstalledState.search-edited();
+                }
+            }
+        }
+        ScrollBar {
+            x: parent.width - self.width;
+            y: list.y;
+            height: list.height;
+            content: list.content-height;
+            page: list.visible-height;
+            offset <=> list.content-y;
+        }
+    }
+}

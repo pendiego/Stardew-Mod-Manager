@@ -11,7 +11,7 @@ use slint::{
         software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType},
     },
 };
-use stardew_mod_hub::{AppWindow, Art, ExploreState, InstallState, ModRow, Page, art};
+use stardew_mod_hub::*;
 
 struct Headless(Rc<MinimalSoftwareWindow>, Instant);
 
@@ -94,6 +94,131 @@ fn rows(scale: f32) -> ModelRc<ModRow> {
     ModelRc::new(VecModel::from_iter(rows))
 }
 
+fn model<T: Clone + 'static>(rows: impl IntoIterator<Item = T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from_iter(rows))
+}
+
+fn fill(ui: &AppWindow, args: &Args) {
+    let hub = ui.global::<Hub>();
+    let toast = |id, kind, code: &str, detail: &str, undo| Toast { id, kind, code: code.into(), detail: detail.into(), count: 1, undo };
+    let (page, dialog) = match args.page.as_str() {
+        "explore" => (Page::Explore, Dialog::None),
+        "installed" => (Page::Installed, Dialog::None),
+        "updates" => (Page::Updates, Dialog::None),
+        "settings" => (Page::Settings, Dialog::None),
+        "detail" => (Page::Explore, Dialog::Detail),
+        "plan" => (Page::Explore, Dialog::Plan),
+        "waiting" => (Page::Explore, Dialog::Waiting),
+        "firstrun" => {
+            hub.set_needs_game(true);
+            hub.set_toasts(model([toast(0, ToastKind::Error, "not_a_game_dir", "C:\\Games\\Something else", false)]));
+            (Page::Explore, Dialog::None)
+        }
+        // Nothing installed, no SMAPI, Nexus down.
+        "empty" => {
+            hub.set_smapi_installed(false);
+            ui.global::<ExploreState>().set_failed(true);
+            return;
+        }
+        "empty-installed" => {
+            hub.set_smapi_installed(false);
+            hub.set_page(Page::Installed);
+            return;
+        }
+        other => {
+            eprintln!("unknown page {other}");
+            std::process::exit(2);
+        }
+    };
+    hub.set_page(page);
+    hub.set_dialog(dialog);
+    ui.global::<ExploreState>().set_rows(rows(args.scale));
+
+    let installed = |name: &str, content_pack, enabled, problem: &str, missing: &str| InstalledRow {
+        name: name.into(),
+        author: "Pathoschild".into(),
+        version: "2.9.1".into(),
+        content_pack,
+        enabled,
+        problem: problem.into(),
+        missing: missing.into(),
+        busy: false,
+    };
+    let state = ui.global::<InstalledState>();
+    state.set_rows(model([
+        installed("Font Smasher", false, true, "missing", "Content Patcher, Generic Mod Config Menu"),
+        installed("Machine Control Panel", false, true, "", ""),
+        installed("Seasonal Outfits with a very long name indeed", true, false, "", ""),
+        installed("Old portraits", false, true, "xnb_mod", ""),
+        installed("StardewUI", false, true, "", ""),
+        installed("Tractor Mod", false, true, "", ""),
+    ]));
+    state.set_total(6);
+    state.set_active(4);
+    state.set_problems(2);
+
+    let update = |name: &str, source: &str, state| UpdateRow {
+        name: name.into(),
+        old: "1.4.0".into(),
+        new: "1.5.2".into(),
+        source: source.into(),
+        state,
+        progress: 42,
+    };
+    ui.global::<UpdatesState>().set_rows(model([
+        update("SMAPI", "GitHub", InstallState::Update),
+        update("Machine Control Panel", "GitHub", InstallState::Downloading),
+        update("Content Patcher", "Nexus", InstallState::Waiting),
+    ]));
+    if page == Page::Updates {
+        hub.set_toasts(model([
+            toast(0, ToastKind::Error, "game_running", "Acesso negado. (os error 5)", false),
+            toast(1, ToastKind::Updated, "", "Generic Mod Config Menu", true),
+        ]));
+    }
+    hub.set_update_count(3);
+
+    let settings = ui.global::<SettingsState>();
+    settings.set_game_dir("D:\\SteamLibrary\\steamapps\\common\\Stardew Valley".into());
+    settings.set_downloads_dir("C:\\Users\\farmer\\Downloads".into());
+    settings.set_smapi_version("4.5.1".into());
+    settings.set_smapi_latest("4.5.2".into());
+    settings.set_launch_options("\"D:\\SteamLibrary\\steamapps\\common\\Stardew Valley\\StardewModdingAPI.exe\" %command%".into());
+    settings.set_index_hours(75);
+    settings.set_index_mods(4720);
+    settings.set_cache_size(18_300);
+    settings.set_backup_size(640);
+    settings.set_app_version("0.1.0".into());
+
+    let detail = ui.global::<DetailState>();
+    detail.set_name("Farm Type Manager (FTM)".into());
+    detail.set_author("Esca-MMC".into());
+    detail.set_version("1.26.0".into());
+    detail.set_note("use Something Else instead. This one has not been updated since 1.5.".into());
+    detail.set_broke_in("Stardew Valley 1.6".into());
+    detail.set_unofficial("1.26.1-unofficial.1".into());
+    detail.set_requires("Content Patcher, StardewUI".into());
+    detail.set_description("Lets other mods spawn objects, forage and monsters.\n\n- One line of the description\n- Another line\n".repeat(6).into());
+    detail.set_has_nexus(true);
+    detail.set_has_github(true);
+    detail.set_state(InstallState::Incompatible);
+
+    let row = |kind, name: &str, size, state| PlanRow { kind, name: name.into(), size, state };
+    let plan = ui.global::<PlanState>();
+    plan.set_rows(model([
+        row(PlanKind::Github, "StardewUI", 1_340, InstallState::Install),
+        row(PlanKind::Github, "Machine Control Panel", 130, InstallState::Install),
+        row(PlanKind::Enable, "SpaceCore", 0, InstallState::Enable),
+        row(PlanKind::Nexus, "Content Patcher", 0, InstallState::Nexus),
+        row(PlanKind::Nexus, "Generic Mod Config Menu", 0, InstallState::Waiting),
+        row(PlanKind::Unknown, "someone.UnknownFramework", 0, InstallState::Install),
+    ]));
+    plan.set_github(2);
+    plan.set_enable(1);
+    plan.set_nexus(2);
+    ui.global::<WaitingState>().set_name("Content Patcher".into());
+}
+
 fn main() {
     let Some(args) = args() else {
         eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--no-art] [--bench]");
@@ -111,20 +236,7 @@ fn main() {
         println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
         art::apply(&ui.global::<Art>(), pieces);
     }
-    ui.set_page(match args.page.as_str() {
-        "explore" => Page::Explore,
-        "installed" => Page::Installed,
-        "updates" => Page::Updates,
-        "settings" => Page::Settings,
-        // Not built yet: the empty window frame.
-        "detail" | "plan" | "firstrun" => Page::Installed,
-        other => {
-            eprintln!("unknown page {other}");
-            std::process::exit(2);
-        }
-    });
-    ui.set_update_count(3);
-    ui.global::<ExploreState>().set_rows(rows(args.scale));
+    fill(&ui, &args);
 
     ui.window().dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: args.scale });
     ui.window().set_size(LogicalSize::new(args.size.0, args.size.1));

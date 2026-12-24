@@ -15,7 +15,7 @@ use crate::{Error, Result, net};
 const URL: &str = "https://api.nexusmods.com/v2/graphql";
 const GAME: &str = "stardewvalley";
 const GAME_ID: u32 = 1303;
-const FIELDS: &str = "modId name summary author version category thumbnailUrl downloads endorsements updatedAt createdAt";
+const FIELDS: &str = "modId name summary author version category thumbnailUrl downloads endorsements updatedAt createdAt adultContent";
 const CACHE_SECS: u64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -52,6 +52,7 @@ pub struct NexusMod {
     /// ISO 8601, so it sorts as text.
     pub updated_at: String,
     pub created_at: String,
+    pub adult: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -83,6 +84,7 @@ struct Node {
     endorsements: Option<u64>,
     updated_at: Option<String>,
     created_at: Option<String>,
+    adult_content: Option<bool>,
 }
 
 impl From<Node> for NexusMod {
@@ -100,6 +102,7 @@ impl From<Node> for NexusMod {
             endorsements: n.endorsements.unwrap_or_default(),
             updated_at: n.updated_at.unwrap_or_default(),
             created_at: n.created_at.unwrap_or_default(),
+            adult: n.adult_content.unwrap_or_default(),
         }
     }
 }
@@ -198,26 +201,6 @@ pub fn detail(id: u32) -> Result<Detail> {
     let text = format!("{{ mod(modId: {id}, gameId: {GAME_ID}) {{ description pictureUrl }} }}");
     let raw: Raw = graphql(&text, Value::Null, "mod")?;
     Ok(Detail { description: plain_text(&raw.description.unwrap_or_default()), picture_url: raw.picture_url })
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ModFile {
-    file_id: u64,
-    category: String,
-    date: u64,
-    primary: u8,
-}
-
-/// File ID of the main download.
-pub fn main_file(id: u32) -> Result<Option<u64>> {
-    let text = format!("{{ modFiles(modId: {id}, gameId: {GAME_ID}) {{ fileId category date primary }} }}");
-    let files: Vec<ModFile> = graphql(&text, Value::Null, "modFiles")?;
-    Ok(files
-        .into_iter()
-        .filter(|f| f.category == "MAIN")
-        .max_by_key(|f| (f.primary == 1, f.date))
-        .map(|f| f.file_id))
 }
 
 /// BBCode tags Nexus uses; other brackets ("[CP] My Mod") are text.
@@ -364,6 +347,5 @@ mod tests {
         let detail = detail(1915).unwrap();
         assert!(detail.description.starts_with("Content Patcher loads") && !detail.description.contains("[/"));
         assert!(detail.picture_url.is_some());
-        assert!(main_file(1915).unwrap().is_some());
     }
 }
