@@ -33,7 +33,13 @@ pub fn percent(report: impl Fn(i32)) -> impl Fn(u64, u64) {
 
 pub fn install_file(mods_dir: &Path, archive: &Path) -> Outcome {
     let mut outcome = Outcome::default();
-    outcome.error = add(mods_dir, archive, &mut outcome).err();
+    outcome.error = add(mods_dir, archive, &mut outcome).err().map(|mut e| {
+        let name = archive.file_name().unwrap_or_default().to_string_lossy();
+        if e.detail != name {
+            e.detail = format!("{name}: {}", e.detail);
+        }
+        e
+    });
     outcome
 }
 
@@ -121,7 +127,11 @@ mod tests {
         let keys: Vec<String> = second.replaced.into_iter().map(|(_, key)| key).collect();
         restore(&mods_dir, &keys).unwrap();
         assert_eq!(mods::scan(&mods_dir).unwrap()[0].version, "1.0");
-        assert_eq!(install_file(&mods_dir, dir.path().join("none.zip").as_path()).error.unwrap().code, "io");
+        let missing = install_file(&mods_dir, &dir.path().join("none.zip")).error.unwrap();
+        assert_eq!(missing.code, "io");
+        assert!(missing.detail.starts_with("none.zip: "));
+        let text = install_file(&mods_dir, Path::new("notes.txt")).error.unwrap();
+        assert_eq!((text.code, &*text.detail), ("unsupported_archive", "notes.txt"));
     }
 
     #[test]

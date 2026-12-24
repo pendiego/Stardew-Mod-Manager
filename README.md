@@ -1,6 +1,6 @@
 # Stardew Mod Manager
 
-A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest. It can also make Steam's Play button open the game with mods.
+A mod manager for Stardew Valley on Windows, written in Rust with Slint. It installs mods from GitHub releases in one click, and sends you to Nexus Mods for the rest: the app installs the file once it is in your Downloads folder, or when you drop it on the window. It can also make Steam's Play button open the game with mods.
 
 Not affiliated with ConcernedApe, SMAPI or Nexus Mods.
 

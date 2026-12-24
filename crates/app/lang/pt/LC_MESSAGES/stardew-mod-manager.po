@@ -483,8 +483,11 @@ msgstr "Atualizar tudo"
 msgid "Waiting for {}"
 msgstr "Esperando {}"
 
-msgid "You can close this window and keep using the app."
-msgstr "Pode fechar esta janela e continuar usando o app."
+msgid "If I miss it, drop the file here. You can close this window and keep using the app."
+msgstr "Se eu não achar, solte o arquivo aqui. Pode fechar esta janela e continuar usando o app."
+
+msgid "Drop it here and I'll install it."
+msgstr "Solte aqui que eu instalo."
 
 msgid "Updating a mod keeps its settings."
 msgstr "Atualizar um mod não mexe nas configurações dele."

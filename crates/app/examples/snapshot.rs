@@ -154,6 +154,10 @@ fn fill(ui: &AppWindow, args: &Args) {
         "plan" => (Page::Explore, Dialog::Plan),
         "waiting" => (Page::Explore, Dialog::Waiting),
         "steam" => (Page::Explore, Dialog::Steam),
+        "drop" => {
+            hub.set_dropping(true);
+            (Page::Explore, Dialog::None)
+        }
         "steam-pending" => (Page::Installed, Dialog::None),
         "update-toast" => {
             hub.set_toasts(model([toast(0, ToastKind::AppUpdate, "", "0.2.0", false)]));

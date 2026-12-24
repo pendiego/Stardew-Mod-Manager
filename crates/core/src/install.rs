@@ -69,7 +69,7 @@ pub fn extract(archive: &Path, out: &Path) -> Result<()> {
         "zip" => extract_zip(archive, out),
         "7z" => extract_7z(archive, out),
         "rar" => extract_rar(archive, out),
-        _ => Err(Error::new("unsupported_archive", extension)),
+        _ => Err(Error::new("unsupported_archive", archive.file_name().unwrap_or_default().to_string_lossy())),
     }?;
     reject_links(out)
 }

@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
-import { Theme, Motion } from "theme.slint";
+import { Theme, Motion, Art } from "theme.slint";
 import { Hub, Dialog, Toast, ToastKind } from "hub.slint";
-import { Title, Body, Panel, Bubble, GameButton, ActionButton, CloseButton, Dots, ScrollBar } from "widgets.slint";
+import { Title, Body, Panel, Bubble, Icon, GameButton, ActionButton, CloseButton, Dots, ScrollBar } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
 
 export global DetailState {
@@ -391,7 +391,7 @@ component WaitingDialog inherits Modal {
             wrap: word-wrap;
             vertical-alignment: top;
             text: @tr("Click Manual download, then Slow download on the Nexus page. I'll install the file as soon as it arrives.")
-                + "\n\n" + @tr("You can close this window and keep using the app.");
+                + "\n\n" + @tr("If I miss it, drop the file here. You can close this window and keep using the app.");
         }
         HorizontalLayout {
             height: 48px;
@@ -514,12 +514,29 @@ component ToastView inherits Bubble {
     }
 }
 
+component DropHint inherits Rectangle {
+    background: Theme.ink.with-alpha(0.6);
+    Bubble {
+        x: Math.round((parent.width - self.width) / 2phx) * 1phx;
+        y: Math.round((parent.height - self.height) / 2phx) * 1phx;
+        width: Theme.grid(content.preferred-width);
+        height: Theme.grid(content.preferred-height);
+        content := HorizontalLayout {
+            padding: 32px;
+            spacing: 16px;
+            Icon { source: Art.backpack; }
+            Title { text: @tr("Drop it here and I'll install it."); }
+        }
+    }
+}
+
 /// Covers the whole window.
 export component Overlays inherits Rectangle {
     if Hub.dialog == Dialog.detail: DetailDialog { }
     if Hub.dialog == Dialog.plan: PlanDialog { }
     if Hub.dialog == Dialog.waiting: WaitingDialog { }
     if Hub.dialog == Dialog.steam: SteamDialog { }
+    if Hub.dropping: DropHint { }
 
     VerticalLayout {
         x: parent.width - self.width - 56px;

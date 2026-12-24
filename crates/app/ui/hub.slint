@@ -47,6 +47,8 @@ export global Hub {
     /// Percent.
     in property <int> update-progress;
     in property <bool> restart-pending;
+    /// An archive is being dragged over the window.
+    in property <bool> dropping;
 
     callback page-changed();
     callback play();

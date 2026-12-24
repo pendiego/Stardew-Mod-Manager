@@ -26,7 +26,10 @@ use hub_core::{
     update, version,
     watch::{self, Watcher},
 };
-use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
+use slint::{
+    ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel,
+    winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent},
+};
 
 use crate::{
     AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
@@ -410,6 +413,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs, exe: Option<PathBuf>) {
         models: Models::default(),
     };
     connect(ui, &state);
+    accept_drops(ui);
 
     // A saved folder that is gone or too old is asked for again, never silently replaced.
     if let Some(dir) = state.settings.game_dir.clone().filter(|dir| game::check_dir(dir).is_ok()) {
@@ -691,6 +695,29 @@ fn connect(ui: &AppWindow, state: &State) {
             )
         })
     });
+}
+
+/// winit sends one event per file, so one that is not an archive must not hide the notice.
+fn accept_drops(ui: &AppWindow) {
+    let weak = ui.as_weak();
+    let dropping = move |on| {
+        if let Some(ui) = weak.upgrade() {
+            ui.global::<Hub>().set_dropping(on);
+        }
+    };
+    let window_event = move |_: &slint::Window, event: &WindowEvent| {
+        match event {
+            WindowEvent::HoveredFile(file) if watch::is_archive(file) => dropping(true),
+            WindowEvent::HoveredFileCancelled => dropping(false),
+            WindowEvent::DroppedFile(file) => {
+                dropping(false);
+                act(|s| s.add_file(file.clone(), None));
+            }
+            _ => {}
+        }
+        EventResult::Propagate
+    };
+    ui.window().on_winit_window_event(window_event);
 }
 
 fn nexus_page(id: u32) -> String {
@@ -1016,8 +1043,10 @@ impl State {
         });
         // More would cover the page.
         while self.toasts.row_count() > 3 {
-            let oldest = self.toasts.remove(0);
-            self.undo.remove(&oldest.id);
+            // Errors go last, because the others close on their own.
+            let row = self.toasts.iter().take(3).position(|t| t.kind != ToastKind::Error).unwrap_or(0);
+            let removed = self.toasts.remove(row);
+            self.undo.remove(&removed.id);
         }
         if !undo.is_empty() {
             self.undo.insert(id, undo);
@@ -1433,6 +1462,20 @@ impl State {
         );
     }
 
+    fn add_file(&mut self, file: PathBuf, page: Option<u32>) {
+        if self.game.is_none() {
+            return self.fail(Error::new("game_not_found", ""));
+        }
+        let page = page.or_else(|| self.waiting.keys().copied().find(|page| watch::is_archive_of(&file, *page)));
+        // Its name may not tell, but the dialog asks for this file.
+        let page = page.or(if let Open::Waiting(page) = self.open { Some(page) } else { None });
+        if let Some(page) = page {
+            self.stop_waiting(page);
+        }
+        self.install_file(file, page);
+        self.start_queue();
+    }
+
     /// `page` is the Nexus mod the file is for.
     fn choose_file(&mut self, page: Option<u32>) {
         let downloads = self.settings.downloads();
@@ -1441,13 +1484,7 @@ impl State {
                 let dialog = rfd::FileDialog::new().add_filter("zip, 7z, rar", &["zip", "7z", "rar"]);
                 dialog.set_directory(downloads).pick_file()
             },
-            move |s, file| {
-                if let Some(page) = page {
-                    s.stop_waiting(page);
-                }
-                s.install_file(file, page);
-                s.start_queue();
-            },
+            move |s, file| s.add_file(file, page),
         );
     }
 
