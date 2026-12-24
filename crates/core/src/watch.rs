@@ -63,9 +63,8 @@ impl Watcher {
         let names: Vec<OsString> =
             fs::read_dir(downloads).into_iter().flatten().flatten().map(|e| e.file_name()).collect();
         self.pending.retain(|&id, pending| {
-            let tag = format!("-{id}-");
             for name in &names {
-                if pending.existing.contains(name) || !is_archive_of(name.as_ref(), &tag) {
+                if pending.existing.contains(name) || !is_archive_of(name.as_ref(), id) {
                     continue;
                 }
                 let path = downloads.join(name);
@@ -87,12 +86,17 @@ impl Watcher {
     }
 }
 
-fn is_archive_of(name: &Path, tag: &str) -> bool {
-    let archive = name
-        .extension()
+pub fn is_archive(file: &Path) -> bool {
+    file.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| ["zip", "7z", "rar"].iter().any(|a| e.eq_ignore_ascii_case(a)));
-    archive && name.to_string_lossy().contains(tag)
+        .is_some_and(|e| ["zip", "7z", "rar"].iter().any(|a| e.eq_ignore_ascii_case(a)))
+}
+
+/// The number of the mod's page is between hyphens in the names of older Nexus files, and between
+/// spaces since mid-2026. Files from June 2026 may lack it.
+pub fn is_archive_of(file: &Path, nexus_id: u32) -> bool {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    is_archive(file) && ["-", " "].iter().any(|s| name.contains(&format!("{s}{nexus_id}{s}")))
 }
 
 #[derive(Debug, Default)]
@@ -104,6 +108,19 @@ pub struct Poll {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_is_read_from_the_file_name_only() {
+        let file = Path::new("C:/mods-2400-old/Content Patcher-1915-2-9-1.ZIP");
+        assert!(is_archive_of(file, 1915));
+        assert!(!is_archive_of(file, 191));
+        assert!(!is_archive_of(file, 2400));
+        assert!(!is_archive_of(&file.with_extension("zip.crdownload"), 1915));
+        let new = Path::new("Split Wallets 3318 1.1.2 2026-12-07T10-28Z 60MtMinZh (1).zip");
+        assert!(is_archive_of(new, 3318));
+        assert!(!is_archive_of(new, 331));
+        assert!(!is_archive_of(Path::new("Split Wallets_1.1.2_60MtMinZh.zip"), 3318));
+    }
 
     #[test]
     fn only_a_new_finished_archive_of_the_mod_matches() {
