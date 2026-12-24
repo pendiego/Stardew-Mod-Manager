@@ -38,9 +38,6 @@ msgstr "{} mil downloads"
 msgid "{} downloads"
 msgstr "{} downloads"
 
-msgid "All categories"
-msgstr "Todas as categorias"
-
 msgid "Gameplay Mechanics"
 msgstr "Jogabilidade"
 
@@ -118,12 +115,6 @@ msgstr "Locais"
 
 msgid "Interiors"
 msgstr "Interiores"
-
-msgid "Everything here installs in one click, straight from the author's GitHub."
-msgstr "Tudo aqui instala com um clique, direto do GitHub do autor."
-
-msgid "This is all of Nexus. Some mods need one more click on their page."
-msgstr "Aqui está o Nexus inteiro. Alguns mods pedem mais um clique na página deles."
 
 msgid "Search mods"
 msgstr "Buscar mods"
@@ -539,3 +530,22 @@ msgstr "Maximizar"
 
 msgid "Restore"
 msgstr "Restaurar"
+
+msgid "Categories"
+msgstr "Categorias"
+
+msgid "Playing"
+msgstr "No jogo"
+
+msgid "Looks"
+msgstr "Aparência"
+
+msgid "World"
+msgstr "Mundo e história"
+
+msgid "Other"
+msgstr "Outros"
+
+msgctxt "category"
+msgid "All"
+msgstr "Todas"

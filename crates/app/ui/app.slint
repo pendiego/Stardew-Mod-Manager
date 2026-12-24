@@ -148,9 +148,7 @@ export component AppWindow inherits Window {
                 height: parent.height - 64px;
 
                 if Hub.needs-game: FirstRun { }
-                if !Hub.needs-game && Hub.page == Page.explore: Explore {
-                    portrait: root.height >= 760px;
-                }
+                if !Hub.needs-game && Hub.page == Page.explore: Explore { }
                 if !Hub.needs-game && Hub.page == Page.installed: Installed {
                     portrait: root.height >= 760px;
                 }

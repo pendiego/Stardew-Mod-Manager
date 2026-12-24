@@ -162,13 +162,15 @@ export component Installed inherits Rectangle {
     side := SideColumn {
         x: 0px;
         height: 100%;
-        face: Art.robin;
         speech: !Hub.smapi-installed ? Tr.error("smapi_missing")
             : InstalledState.total == 0 ? @tr("Your mods will show up here.")
             : (InstalledState.active == 1 ? @tr("1 mod is on.") : @tr("{} mods are on.", InstalledState.active)) + " "
                 + (InstalledState.problems == 0 ? @tr("Everything looks good!")
                     : InstalledState.problems == 1 ? @tr("1 needs your attention.")
                     : @tr("{} need your attention.", InstalledState.problems));
+        action: Hub.smapi-installed ? "" : Tr.play(false, Hub.smapi-progress);
+        action-enabled: Hub.smapi-progress == -2;
+        clicked => { Hub.install-smapi(); }
     }
 
     Rectangle {

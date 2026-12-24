@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
-import { Title, Body, Control, GameButton, ActionButton, EmptyState, Segmented, Select, Field, ScrollBar, SideColumn } from "widgets.slint";
+import { Title, Body, Bubble, Control, ActionButton, EmptyState, Segmented, Select, Field, ScrollBar, Notice, SideItem } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
 import { Hub } from "hub.slint";
 
@@ -26,7 +26,40 @@ export global ExploreState {
     in-out property <int> sort;
     /// Nexus name, empty for all.
     in-out property <string> category;
-    out property <[string]> categories: ["", "Gameplay Mechanics", "Characters", "Portraits", "Visuals and Graphics", "Items", "Dialogue", "Miscellaneous", "Livestock and Animals", "Furniture", "User Interface", "Maps", "New Characters", "Clothing", "Buildings", "Crafting", "Crops", "Expansions", "Pets / Horses", "Events", "Modding Tools", "Cheats", "Player", "Fishing", "Audio", "Locations", "Interiors"];
+    /// Headers are for `Tr.group`: never the first or the last entry, nor two in a row.
+    out property <[{ name: string, header: bool }]> categories: [
+        { name: "", header: false },
+        { name: "Playing", header: true },
+        { name: "Gameplay Mechanics", header: false },
+        { name: "Player", header: false },
+        { name: "Cheats", header: false },
+        { name: "Crafting", header: false },
+        { name: "Fishing", header: false },
+        { name: "Crops", header: false },
+        { name: "Livestock and Animals", header: false },
+        { name: "Pets / Horses", header: false },
+        { name: "Looks", header: true },
+        { name: "Visuals and Graphics", header: false },
+        { name: "Portraits", header: false },
+        { name: "Characters", header: false },
+        { name: "Clothing", header: false },
+        { name: "User Interface", header: false },
+        { name: "World", header: true },
+        { name: "Expansions", header: false },
+        { name: "Maps", header: false },
+        { name: "Locations", header: false },
+        { name: "Interiors", header: false },
+        { name: "Buildings", header: false },
+        { name: "Furniture", header: false },
+        { name: "Events", header: false },
+        { name: "New Characters", header: false },
+        { name: "Dialogue", header: false },
+        { name: "Other", header: true },
+        { name: "Items", header: false },
+        { name: "Audio", header: false },
+        { name: "Modding Tools", header: false },
+        { name: "Miscellaneous", header: false },
+    ];
 
     in property <bool> loading;
     /// Nexus did not answer.
@@ -104,59 +137,71 @@ component ModRowView inherits Control {
 }
 
 export component Explore inherits Rectangle {
-    in property <bool> portrait <=> side.portrait;
     property <int> find: Hub.find;
     changed find => { search.focus(); }
+
+    /// Entry above (-1) or below (1) that is not a header.
+    pure function neighbour(index: int, step: int) -> int {
+        return ExploreState.categories[index + step].header ? index + 2 * step : index + step;
+    }
 
     function query() {
         list.content-y = 0px;
         ExploreState.query-changed();
     }
 
-    side := SideColumn {
+    VerticalLayout {
         x: 0px;
-        height: 100%;
-        face: ExploreState.failed ? Art.wizard : Art.pierre;
-        speech: ExploreState.failed ? Tr.error("nexus_unavailable")
-            : !Hub.smapi-installed ? Tr.error("smapi_missing")
-            : ExploreState.source == 0
-            ? @tr("Everything here installs in one click, straight from the author's GitHub.")
-            : @tr("This is all of Nexus. Some mods need one more click on their page.");
+        width: 240px;
+        spacing: 12px;
 
-        below := Rectangle {
-            if ExploreState.failed: GameButton {
-                y: 0px;
-                width: parent.width;
-                text: @tr("Try again");
-                clicked => { ExploreState.retry(); }
+        if !Hub.smapi-installed: Notice {
+            text: Tr.error("smapi_missing");
+            action: Tr.play(false, Hub.smapi-progress);
+            action-enabled: Hub.smapi-progress == -2;
+            clicked => { Hub.install-smapi(); }
+        }
+        if Hub.smapi-installed && ExploreState.failed: Notice {
+            text: Tr.error("nexus_unavailable");
+            action: @tr("Try again");
+            clicked => { ExploreState.retry(); }
+        }
+        Bubble {
+            vertical-stretch: 1;
+            Title {
+                x: 24px;
+                y: 16px;
+                height: 32px;
+                text: @tr("Categories");
             }
             categories := ListView {
-                y: ExploreState.failed ? 60px : 0px;
-                height: below.height - self.y;
+                x: 16px;
+                y: 52px;
+                width: parent.width - 32px - (categories-bar.visible ? 36px : 0px);
+                height: parent.height - self.y - 16px;
                 // One Tab stop; Up and Down move the choice and the focus with it.
                 property <bool> focus-follows;
                 vertical-scrollbar-policy: always-off;
                 horizontal-scrollbar-policy: always-off;
                 accessible-role: radio-group;
-                for name[i] in ExploreState.categories: Rectangle {
+                for category[i] in ExploreState.categories: Rectangle {
                     height: 36px;
-                    entry := Control {
-                        property <bool> chosen: name == ExploreState.category;
+                    if category.header: Title {
+                        x: 8px;
+                        width: parent.width - 8px;
+                        height: 32px;
+                        text: Tr.group(category.name);
+                        font-size: 20px;
+                        color: Theme.soft;
+                    }
+                    if !category.header: SideItem {
                         x: 0px;
                         y: 0px;
-                        width: 228px;
-                        height: 32px;
-                        bare: true;
-                        background: self.chosen ? Theme.slot : transparent;
-                        outline-inset: 0px;
-                        tab-stop: self.chosen;
-                        label: Tr.category(name);
-                        accessible-role: radio-button;
-                        accessible-checkable: true;
-                        accessible-checked: self.chosen;
+                        text: Tr.category(category.name);
+                        chosen: category.name == ExploreState.category;
 
                         function choose(index: int) {
-                            ExploreState.category = ExploreState.categories[index];
+                            ExploreState.category = ExploreState.categories[index].name;
                             root.query();
                         }
 
@@ -171,7 +216,7 @@ export component Explore inherits Rectangle {
                             if event.text == Key.UpArrow || event.text == Key.DownArrow {
                                 if event.text == Key.UpArrow ? i > 0 : i < ExploreState.categories.length - 1 {
                                     categories.focus-follows = true;
-                                    self.choose(event.text == Key.UpArrow ? i - 1 : i + 1);
+                                    self.choose(root.neighbour(i, event.text == Key.UpArrow ? -1 : 1));
                                 }
                                 return accept;
                             }
@@ -179,24 +224,19 @@ export component Explore inherits Rectangle {
                         }
                         focus-gained => {
                             // Neighbours too, so the next entry already exists.
-                            categories.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
-                            categories.ensure-row-visible(Math.min(ExploreState.categories.length - 1, i + 1), ScrollBehavior.instant);
-                        }
-                        Body {
-                            x: 12px;
-                            width: parent.width - 24px;
-                            text: Tr.category(name);
+                            categories.ensure-row-visible(Math.max(0, i - 2), ScrollBehavior.instant);
+                            categories.ensure-row-visible(Math.min(ExploreState.categories.length - 1, i + 2), ScrollBehavior.instant);
                         }
                     }
                 }
             }
-            // Shows that the list goes on; the wheel and the arrow keys scroll it.
-            if categories.content-height > categories.visible-height: Rectangle {
-                x: parent.width - 4px;
-                width: 4px;
-                y: categories.y + Math.round(-categories.content-y / categories.content-height * categories.visible-height / 1phx) * 1phx;
-                height: Math.round(categories.visible-height * categories.visible-height / categories.content-height / 1phx) * 1phx;
-                background: Theme.soft;
+            categories-bar := ScrollBar {
+                x: parent.width - self.width - 16px;
+                y: categories.y;
+                height: categories.height;
+                content: categories.content-height;
+                page: categories.visible-height;
+                offset <=> categories.content-y;
             }
         }
     }

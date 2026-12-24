@@ -442,26 +442,35 @@ export component Field inherits Rectangle {
                 color: Theme.soft;
                 accessible-role: none;
             }
-            input := TextInput {
-                property <length> cursor-x;
-                x: Math.min(0px, Math.max(parent.width - self.width, parent.width - 4px - self.cursor-x));
-                width: Math.max(parent.width, self.preferred-width + 4px);
-                height: 100%;
-                color: Theme.ink;
-                font-family: Theme.body-font;
-                font-size: 20px;
-                vertical-alignment: center;
-                single-line: true;
-                enabled: Hub.dialog == Dialog.none;
-                read-only: root.read-only;
-                text-cursor-width: 4px;
-                selection-background-color: Theme.soft;
-                selection-foreground-color: Theme.light;
-                cursor-position-changed(position) => { self.cursor-x = position.x; }
-                edited => { root.edited(self.text); }
-                accessible-role: text-input;
-                accessible-label: root.placeholder;
-                accessible-placeholder-text: root.placeholder;
+            pointer := TouchArea {
+                mouse-cursor: MouseCursor.text;
+                input := TextInput {
+                    property <length> cursor-x;
+                    x: Math.min(0px, Math.max(parent.width - self.width, parent.width - 4px - self.cursor-x));
+                    width: Math.max(parent.width, self.preferred-width + 4px);
+                    height: 100%;
+                    color: Theme.ink;
+                    font-family: Theme.body-font;
+                    font-size: 20px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    enabled: Hub.dialog == Dialog.none;
+                    read-only: root.read-only;
+                    text-cursor-width: 4px;
+                    selection-background-color: Theme.soft;
+                    selection-foreground-color: Theme.light;
+                    cursor-position-changed(position) => { self.cursor-x = position.x; }
+                    changed has-focus => {
+                        // The pointer is on it: most likely a click, and never a reason for an outline.
+                        if self.has-focus && pointer.has-hover {
+                            Hub.keyboard = false;
+                        }
+                    }
+                    edited => { root.edited(self.text); }
+                    accessible-role: text-input;
+                    accessible-label: root.placeholder;
+                    accessible-placeholder-text: root.placeholder;
+                }
             }
         }
     }
@@ -573,16 +582,66 @@ export component EmptyState inherits VerticalLayout {
     }
 }
 
-/// Left column of a page: a villager, what they say, and whatever the page puts below.
+/// Something to tell the user, with a button when they can do something about it.
+export component Notice inherits Bubble {
+    in property <string> text;
+    /// Empty hides the button.
+    in property <string> action;
+    in property <bool> action-enabled: true;
+    callback clicked();
+
+    height: Theme.grid(content.preferred-height);
+    content := VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        Body {
+            text: root.text;
+            wrap: word-wrap;
+            line-height-factor: 1.2;
+        }
+        if root.action != "": GameButton {
+            text: root.action;
+            enabled: root.action-enabled;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
+/// One of the choices in a page's left column. The page moves the choice with the arrow keys.
+export component SideItem inherits Control {
+    in property <string> text;
+    in property <bool> chosen;
+
+    height: 32px;
+    bare: true;
+    background: root.chosen ? Theme.button : transparent;
+    outline-inset: 0px;
+    tab-stop: root.chosen;
+    label: root.text;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+
+    Body {
+        x: 8px;
+        width: parent.width - 16px;
+        text: root.text;
+    }
+}
+
+/// Left column of the pages about the user's mods: Robin and what she says.
 export component SideColumn inherits Rectangle {
-    in property <image> face;
     in property <string> speech;
+    in property <string> action <=> notice.action;
+    in property <bool> action-enabled <=> notice.action-enabled;
     /// False hides the portrait to make room in short windows.
     in property <bool> portrait: true;
+    callback clicked <=> notice.clicked;
 
     width: 240px;
 
     VerticalLayout {
+        alignment: start;
         spacing: 12px;
         if root.portrait && Art.loaded: Panel {
             height: 240px;
@@ -595,24 +654,12 @@ export component SideColumn inherits Rectangle {
                 Icon {
                     width: 100%;
                     height: 100%;
-                    source: root.face;
+                    source: Art.robin;
                 }
             }
         }
-        Bubble {
-            height: 112px;
-            Body {
-                x: 20px;
-                y: 16px;
-                width: parent.width - 40px;
-                height: parent.height - 32px;
-                text: root.speech;
-                wrap: word-wrap;
-                line-height-factor: 1.2;
-            }
-        }
-        Rectangle {
-            @children
+        notice := Notice {
+            text: root.speech;
         }
     }
 }

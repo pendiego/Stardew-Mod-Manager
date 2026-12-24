@@ -29,7 +29,6 @@ export component Updates inherits Rectangle {
     side := SideColumn {
         x: 0px;
         height: 100%;
-        face: Art.robin;
         speech: UpdatesState.checking ? @tr("Let me see if anything new came out…")
             : UpdatesState.rows.length == 0 ? @tr("Nothing to do here today.")
             : @tr("Updating a mod keeps its settings.");
