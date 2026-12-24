@@ -92,11 +92,17 @@ pub fn is_archive(file: &Path) -> bool {
         .is_some_and(|e| ["zip", "7z", "rar"].iter().any(|a| e.eq_ignore_ascii_case(a)))
 }
 
-/// The number of the mod's page is between hyphens in the names of older Nexus files, and between
-/// spaces since mid-2026. Files from June 2026 may lack it.
+/// Nexus names its files `<name> <page> <version> <2026-12-07T10-28Z> <token>` since mid-2026, and
+/// `<name>-<page>-<version>-<time>` before. Files from June 2026 may lack the page.
 pub fn is_archive_of(file: &Path, nexus_id: u32) -> bool {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
-    is_archive(file) && ["-", " "].iter().any(|s| name.contains(&format!("{s}{nexus_id}{s}")))
+    let words: Vec<&str> = name.split(' ').collect();
+    let is_time = |w: &&str| w.len() == 17 && w.ends_with('Z') && w.as_bytes()[10] == b'T';
+    is_archive(file)
+        && match words.iter().rposition(is_time) {
+            Some(time) => time >= 2 && words[time - 2] == nexus_id.to_string(),
+            None => name.contains(&format!("-{nexus_id}-")),
+        }
 }
 
 #[derive(Debug, Default)]
@@ -119,6 +125,11 @@ mod tests {
         let new = Path::new("Split Wallets 3318 1.1.2 2026-12-07T10-28Z 60MtMinZh (1).zip");
         assert!(is_archive_of(new, 3318));
         assert!(!is_archive_of(new, 331));
+        assert!(!is_archive_of(new, 12), "the month");
+        let numbers = Path::new("100 Items 34179 2 2026-07-24T11-59Z kATsMWuTj-1-0-3.rar");
+        assert!(is_archive_of(numbers, 34179));
+        assert!([100, 2, 7, 1].iter().all(|page| !is_archive_of(numbers, *page)));
+        assert!(!is_archive_of(Path::new("2.0 2026-07-24T11-59Z a.zip"), 2));
         assert!(!is_archive_of(Path::new("Split Wallets_1.1.2_60MtMinZh.zip"), 3318));
     }
 
