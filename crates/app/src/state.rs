@@ -361,7 +361,7 @@ pub fn start(ui: &AppWindow, dirs: Dirs) {
     // A folder that was chosen before but is gone is asked for again, never silently replaced.
     let game = match &state.settings.game_dir {
         Some(dir) => Some(dir.clone()).filter(|d| game::is_game_dir(d)),
-        None => game::find(),
+        None => game::known().into_iter().next(),
     };
     if let Some(game) = game {
         state.set_game(game);
@@ -399,7 +399,7 @@ fn connect(ui: &AppWindow, state: &State) {
         })
     });
     hub.on_detect_game(|| {
-        act(|s| match game::find() {
+        act(|s| match game::known().into_iter().next() {
             Some(dir) => s.change_game(dir),
             None => s.fail(Error::new("game_not_found", "")),
         })

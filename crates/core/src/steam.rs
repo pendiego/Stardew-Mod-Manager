@@ -25,7 +25,7 @@ pub fn dir_for(game: &Path) -> Option<PathBuf> {
         return Some(dir.into());
     }
     let (steam, installed) = game::steam_dirs()?;
-    (fs::canonicalize(installed).ok()? == fs::canonicalize(game).ok()?).then_some(steam)
+    game::same_dir(&installed, game).then_some(steam)
 }
 
 /// The settings of every account that has the game; without any, those of the last account used.

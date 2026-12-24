@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::{
-    Error, Result, game,
+    Result, game,
     index::{Index, Package, Release},
     install::{self, bad},
     mods::{self, BUNDLED, InstalledMod, Tx},
@@ -54,9 +54,7 @@ pub fn installed_version(game_dir: &Path) -> Option<String> {
 
 /// The official manual-install steps: the official installer needs a real console.
 pub fn install(game_dir: &Path, release: &Package, progress: &dyn Fn(u64, u64)) -> Result<()> {
-    if !game::is_game_dir(game_dir) {
-        return Err(Error::new("not_a_game_dir", game_dir.display().to_string()));
-    }
+    game::check_dir(game_dir)?;
     let tx = Tx::new(&game_dir.join("Mods"))?;
     let installer = tx.scratch.join("installer.zip");
     net::download(&release.url, &installer, release.size, Some(&release.sha256), progress)?;

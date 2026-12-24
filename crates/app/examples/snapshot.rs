@@ -254,7 +254,7 @@ fn main() {
     let ui = AppWindow::new().unwrap();
     slint::select_bundled_translation(&args.lang).unwrap();
     if args.art {
-        let dir = hub_core::game::find().expect("Stardew Valley not found; use --no-art");
+        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --no-art");
         let start = Instant::now();
         let pieces = art::load(&dir).unwrap();
         println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
