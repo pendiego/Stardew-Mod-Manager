@@ -115,7 +115,7 @@ component Skin inherits Rectangle {
     @children
 }
 
-/// Outer window panel, portrait box and dialogs. The border is 24px.
+/// Outer window panel and dialogs. The border is 24px.
 export component Panel inherits Skin {
     art: Art.frame;
 }
@@ -606,6 +606,30 @@ export component Notice inherits Bubble {
     }
 }
 
+/// A notice across the whole page.
+export component Banner inherits Bubble {
+    in property <string> text;
+    in property <string> action;
+    in property <bool> action-enabled: true;
+    callback clicked();
+
+    height: 80px;
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        Body {
+            horizontal-stretch: 1;
+            text: root.text;
+            wrap: word-wrap;
+        }
+        GameButton {
+            text: root.action;
+            enabled: root.action-enabled;
+            clicked => { root.clicked(); }
+        }
+    }
+}
+
 /// One of the choices in a page's left column. The page moves the choice with the arrow keys.
 export component SideItem inherits Control {
     in property <string> text;
@@ -625,39 +649,5 @@ export component SideItem inherits Control {
         x: 8px;
         width: parent.width - 16px;
         text: root.text;
-    }
-}
-
-export component SideColumn inherits Rectangle {
-    in property <string> speech;
-    in property <string> action <=> notice.action;
-    in property <bool> action-enabled <=> notice.action-enabled;
-    /// False hides the portrait to make room in short windows.
-    in property <bool> portrait: true;
-    callback clicked <=> notice.clicked;
-
-    width: 240px;
-
-    VerticalLayout {
-        alignment: start;
-        spacing: 12px;
-        if root.portrait && Art.loaded: Panel {
-            height: 240px;
-            Rectangle {
-                x: 24px;
-                y: 24px;
-                width: 192px;
-                height: 192px;
-                background: Theme.slot;
-                Icon {
-                    width: 100%;
-                    height: 100%;
-                    source: Art.robin;
-                }
-            }
-        }
-        notice := Notice {
-            text: root.speech;
-        }
     }
 }

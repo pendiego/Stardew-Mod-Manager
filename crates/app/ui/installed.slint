@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
 import { Hub, Page, SteamStatus } from "hub.slint";
-import { Title, Body, RowFrame, Control, GameButton, EmptyState, Field, Icon, ScrollBar, SideColumn } from "widgets.slint";
+import { Title, Body, RowFrame, Control, GameButton, EmptyState, Field, Icon, ScrollBar, Banner } from "widgets.slint";
 import { Tr } from "text.slint";
 
 export struct InstalledRow {
@@ -72,8 +72,6 @@ component Switch inherits Control {
 
 component InstalledRowView inherits RowFrame {
     in property <InstalledRow> mod;
-    /// No room for every button.
-    in property <bool> compact;
     callback focus-gained();
     callback toggle();
     callback fix();
@@ -138,8 +136,8 @@ component InstalledRowView inherits RowFrame {
             clicked => { root.fix(); }
             focus-gained => { root.focus-gained(); }
         }
-        if !root.compact || !root.fixable: GameButton {
-            text: root.compact ? @tr("Folder") : @tr("Open folder");
+        GameButton {
+            text: @tr("Open folder");
             primary: false;
             clicked => { root.open-folder(); }
             focus-gained => { root.focus-gained(); }
@@ -155,38 +153,12 @@ component InstalledRowView inherits RowFrame {
 }
 
 export component Installed inherits Rectangle {
-    in property <bool> portrait <=> side.portrait;
     property <int> find: Hub.find;
     changed find => { search.focus(); }
 
-    side := SideColumn {
-        x: 0px;
-        height: 100%;
-        speech: !Hub.smapi-installed ? Tr.error("smapi_missing")
-            : Hub.steam == SteamStatus.pending ? Tr.steam(Hub.steam)
-            : InstalledState.total == 0 ? @tr("Your mods will show up here.")
-            : (InstalledState.active == 1 ? @tr("1 mod is on.") : @tr("{} mods are on.", InstalledState.active)) + " "
-                + (InstalledState.problems == 0 ? @tr("Everything looks good!")
-                    : InstalledState.problems == 1 ? @tr("1 needs your attention.")
-                    : @tr("{} need your attention.", InstalledState.problems));
-        action: !Hub.smapi-installed ? Tr.play(false, Hub.smapi-progress)
-            : Hub.steam == SteamStatus.pending ? Tr.setup-steam(Hub.steam-busy) : "";
-        action-enabled: Hub.smapi-installed ? !Hub.steam-busy : Hub.smapi-progress == -2;
-        clicked => {
-            if Hub.smapi-installed {
-                Hub.setup-steam();
-            } else {
-                Hub.install-smapi();
-            }
-        }
-    }
-
-    Rectangle {
-        x: 264px;
-        width: parent.width - self.x;
-
+    VerticalLayout {
+        spacing: 16px;
         HorizontalLayout {
-            y: 0px;
             height: 48px;
             spacing: 12px;
             search := Field {
@@ -203,58 +175,73 @@ export component Installed inherits Rectangle {
                 clicked => { InstalledState.add-file(); }
             }
             GameButton {
-                text: root.width < 1040px ? @tr("Mods folder") : @tr("Open Mods folder");
+                text: @tr("Open Mods folder");
                 primary: false;
                 clicked => { InstalledState.open-mods(); }
             }
         }
-
-        list := ListView {
-            x: 0px;
-            y: 64px;
-            width: parent.width - (bar.visible ? 44px : 0px);
-            height: parent.height - self.y;
-            vertical-scrollbar-policy: always-off;
-            horizontal-scrollbar-policy: always-off;
-            for mod[i] in InstalledState.rows: Rectangle {
-                height: 108px;
-                InstalledRowView {
-                    y: 0px;
-                    mod: mod;
-                    compact: root.width < 1040px;
-                    toggle => { InstalledState.toggle(i); }
-                    fix => { InstalledState.fix(i); }
-                    open-folder => { InstalledState.open-folder(i); }
-                    uninstall => { InstalledState.uninstall(i); }
-                    focus-gained => {
-                        list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
-                        list.ensure-row-visible(Math.min(InstalledState.rows.length - 1, i + 1), ScrollBehavior.instant);
+        if !Hub.smapi-installed || Hub.steam == SteamStatus.pending: Banner {
+            text: !Hub.smapi-installed ? Tr.error("smapi_missing") : Tr.steam(Hub.steam);
+            action: !Hub.smapi-installed ? Tr.play(false, Hub.smapi-progress) : Tr.setup-steam(Hub.steam-busy);
+            action-enabled: Hub.smapi-installed ? !Hub.steam-busy : Hub.smapi-progress == -2;
+            clicked => {
+                if Hub.smapi-installed {
+                    Hub.setup-steam();
+                } else {
+                    Hub.install-smapi();
+                }
+            }
+        }
+        if InstalledState.total > 0: Body {
+            height: 24px;
+            color: Theme.soft;
+            text: (InstalledState.active == 1 ? @tr("1 mod is on.") : @tr("{} mods are on.", InstalledState.active)) + " "
+                + (InstalledState.problems == 0 ? @tr("Everything looks good!")
+                    : InstalledState.problems == 1 ? @tr("1 needs your attention.")
+                    : @tr("{} need your attention.", InstalledState.problems));
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            list := ListView {
+                x: 0px;
+                width: parent.width - (bar.visible ? 44px : 0px);
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                for mod[i] in InstalledState.rows: Rectangle {
+                    height: 108px;
+                    InstalledRowView {
+                        y: 0px;
+                        mod: mod;
+                        toggle => { InstalledState.toggle(i); }
+                        fix => { InstalledState.fix(i); }
+                        open-folder => { InstalledState.open-folder(i); }
+                        uninstall => { InstalledState.uninstall(i); }
+                        focus-gained => {
+                            list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                            list.ensure-row-visible(Math.min(InstalledState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                        }
                     }
                 }
             }
-        }
-        if InstalledState.rows.length == 0: EmptyState {
-            y: list.y;
-            width: list.width;
-            height: list.height;
-            text: InstalledState.total == 0 ? @tr("No mods installed yet.") : @tr("No installed mod matches your search.");
-            action: InstalledState.total == 0 ? @tr("Find mods") : @tr("Clear search");
-            clicked => {
-                if InstalledState.total == 0 {
-                    Hub.page = Page.explore;
-                } else {
-                    InstalledState.search = "";
-                    InstalledState.search-edited();
+            if InstalledState.rows.length == 0: EmptyState {
+                text: InstalledState.total == 0 ? @tr("No mods installed yet.") : @tr("No installed mod matches your search.");
+                action: InstalledState.total == 0 ? @tr("Find mods") : @tr("Clear search");
+                clicked => {
+                    if InstalledState.total == 0 {
+                        Hub.page = Page.explore;
+                    } else {
+                        InstalledState.search = "";
+                        InstalledState.search-edited();
+                    }
                 }
             }
-        }
-        bar := ScrollBar {
-            x: parent.width - self.width;
-            y: list.y;
-            height: list.height;
-            content: list.content-height;
-            page: list.visible-height;
-            offset <=> list.content-y;
+            bar := ScrollBar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content: list.content-height;
+                page: list.visible-height;
+                offset <=> list.content-y;
+            }
         }
     }
 }

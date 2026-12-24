@@ -237,9 +237,6 @@ msgstr "Procurar pra mim"
 msgid "Find mods"
 msgstr "Procurar mods"
 
-msgid "Folder"
-msgstr "Pasta"
-
 msgid "Game folder"
 msgstr "Pasta do jogo"
 
@@ -297,9 +294,6 @@ msgstr "Já instalado, vou ligar"
 msgid "Language"
 msgstr "Idioma"
 
-msgid "Let me see if anything new came out…"
-msgstr "Deixa eu ver se saiu alguma novidade…"
-
 msgid "Loading…"
 msgstr "Carregando…"
 
@@ -317,9 +311,6 @@ msgstr "Dados dos mods: lista de compatibilidade do SMAPI, de Pathoschild (MIT),
 
 msgid "Mod list"
 msgstr "Lista de mods"
-
-msgid "Mods folder"
-msgstr "Pasta Mods"
 
 msgid "Mods on Nexus need your click: choose Manual download, then Slow download. I'll install each file as soon as it arrives."
 msgstr "Os mods do Nexus precisam do seu clique: escolha Manual download e depois Slow download. Eu instalo cada arquivo assim que chegar."
@@ -350,9 +341,6 @@ msgstr "Sem vínculo com ConcernedApe, SMAPI ou Nexus Mods."
 
 msgid "Not installed"
 msgstr "Não instalado"
-
-msgid "Nothing to do here today."
-msgstr "Nada para fazer por aqui hoje."
 
 msgid "Old XNB mod: SMAPI can't load it"
 msgstr "Mod XNB antigo: o SMAPI não carrega"
@@ -455,9 +443,6 @@ msgstr "Onde está o Stardew Valley?"
 
 msgid "You can close this window and keep using the app."
 msgstr "Pode fechar esta janela e continuar usando o app."
-
-msgid "Your mods will show up here."
-msgstr "Seus mods vão aparecer aqui."
 
 msgid "Updating a mod keeps its settings."
 msgstr "Atualizar um mod não mexe nas configurações dele."

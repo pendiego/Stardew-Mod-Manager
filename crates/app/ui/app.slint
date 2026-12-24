@@ -149,12 +149,8 @@ export component AppWindow inherits Window {
 
                 if Hub.needs-game: FirstRun { }
                 if !Hub.needs-game && Hub.page == Page.explore: Explore { }
-                if !Hub.needs-game && Hub.page == Page.installed: Installed {
-                    portrait: root.height >= 760px;
-                }
-                if !Hub.needs-game && Hub.page == Page.updates: Updates {
-                    portrait: root.height >= 760px;
-                }
+                if !Hub.needs-game && Hub.page == Page.installed: Installed { }
+                if !Hub.needs-game && Hub.page == Page.updates: Updates { }
                 if !Hub.needs-game && Hub.page == Page.settings: Settings { }
             }
         }

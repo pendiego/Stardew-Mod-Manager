@@ -91,7 +91,6 @@ static PIECES: &[Piece] = &[
     icon(CURSORS, [421, 472, 11, 12], |a, i| a.set_arrow_down(i)),
     icon(CURSORS, [435, 463, 6, 10], |a, i| a.set_scroll_thumb(i)),
     icon(CURSORS, [403, 496, 5, 14], |a, i| a.set_alert(i)),
-    icon("Portraits/Robin", [0, 0, 64, 64], |a, i| a.set_robin(i)),
     Piece {
         texture: "LooseSprites/Cloudy_Ocean_BG",
         rect: None,

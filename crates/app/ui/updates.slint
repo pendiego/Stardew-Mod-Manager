@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
-import { Theme, Art } from "theme.slint";
+import { Theme } from "theme.slint";
 import { Hub, Page } from "hub.slint";
-import { Title, Body, RowFrame, GameButton, ActionButton, EmptyState, ScrollBar, SideColumn } from "widgets.slint";
+import { Title, Body, RowFrame, GameButton, ActionButton, EmptyState, ScrollBar } from "widgets.slint";
 import { InstallState } from "text.slint";
 
 export struct UpdateRow {
@@ -24,22 +24,9 @@ export global UpdatesState {
 }
 
 export component Updates inherits Rectangle {
-    in property <bool> portrait <=> side.portrait;
-
-    side := SideColumn {
-        x: 0px;
-        height: 100%;
-        speech: UpdatesState.checking ? @tr("Let me see if anything new came out…")
-            : UpdatesState.rows.length == 0 ? @tr("Nothing to do here today.")
-            : @tr("Updating a mod keeps its settings.");
-    }
-
-    Rectangle {
-        x: 264px;
-        width: parent.width - self.x;
-
+    VerticalLayout {
+        spacing: 16px;
         HorizontalLayout {
-            y: 0px;
             height: 48px;
             spacing: 12px;
             Title {
@@ -60,63 +47,64 @@ export component Updates inherits Rectangle {
                 clicked => { UpdatesState.update-all(); }
             }
         }
-
-        list := ListView {
-            x: 0px;
-            y: 64px;
-            width: parent.width - (bar.visible ? 44px : 0px);
-            height: parent.height - self.y;
-            vertical-scrollbar-policy: always-off;
-            horizontal-scrollbar-policy: always-off;
-            for mod[i] in UpdatesState.rows: Rectangle {
-                height: 84px;
-                RowFrame {
-                    y: 0px;
-                    height: 80px;
-                    VerticalLayout {
-                        x: 20px;
-                        y: 12px;
-                        width: button.x - 16px - self.x;
-                        height: 56px;
-                        Title {
-                            height: 32px;
-                            text: mod.name;
+        if UpdatesState.rows.length > 0: Body {
+            height: 24px;
+            color: Theme.soft;
+            text: @tr("Updating a mod keeps its settings.");
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            list := ListView {
+                x: 0px;
+                width: parent.width - (bar.visible ? 44px : 0px);
+                vertical-scrollbar-policy: always-off;
+                horizontal-scrollbar-policy: always-off;
+                for mod[i] in UpdatesState.rows: Rectangle {
+                    height: 84px;
+                    RowFrame {
+                        y: 0px;
+                        height: 80px;
+                        VerticalLayout {
+                            x: 20px;
+                            y: 12px;
+                            width: button.x - 16px - self.x;
+                            height: 56px;
+                            Title {
+                                height: 32px;
+                                text: mod.name;
+                            }
+                            Body {
+                                height: 24px;
+                                color: Theme.soft;
+                                text: "\{mod.old} > \{mod.new}  ·  \{mod.source}";
+                            }
                         }
-                        Body {
-                            height: 24px;
-                            color: Theme.soft;
-                            text: "\{mod.old} > \{mod.new}  ·  \{mod.source}";
-                        }
-                    }
-                    button := ActionButton {
-                        x: parent.width - self.width - 20px;
-                        y: 16px;
-                        state: mod.state;
-                        progress: mod.progress;
-                        clicked => { UpdatesState.act(i); }
-                        focus-gained => {
-                            list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
-                            list.ensure-row-visible(Math.min(UpdatesState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                        button := ActionButton {
+                            x: parent.width - self.width - 20px;
+                            y: 16px;
+                            state: mod.state;
+                            progress: mod.progress;
+                            clicked => { UpdatesState.act(i); }
+                            focus-gained => {
+                                list.ensure-row-visible(Math.max(0, i - 1), ScrollBehavior.instant);
+                                list.ensure-row-visible(Math.min(UpdatesState.rows.length - 1, i + 1), ScrollBehavior.instant);
+                            }
                         }
                     }
                 }
             }
-        }
-        if UpdatesState.rows.length == 0 && !UpdatesState.checking: EmptyState {
-            y: list.y;
-            width: list.width;
-            height: list.height;
-            text: @tr("Everything is up to date.");
-            action: @tr("Find mods");
-            clicked => { Hub.page = Page.explore; }
-        }
-        bar := ScrollBar {
-            x: parent.width - self.width;
-            y: list.y;
-            height: list.height;
-            content: list.content-height;
-            page: list.visible-height;
-            offset <=> list.content-y;
+            if UpdatesState.rows.length == 0 && !UpdatesState.checking: EmptyState {
+                text: @tr("Everything is up to date.");
+                action: @tr("Find mods");
+                clicked => { Hub.page = Page.explore; }
+            }
+            bar := ScrollBar {
+                x: parent.width - self.width;
+                height: parent.height;
+                content: list.content-height;
+                page: list.visible-height;
+                offset <=> list.content-y;
+            }
         }
     }
 }
