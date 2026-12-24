@@ -2,6 +2,8 @@ slint::include_modules!();
 
 pub mod art;
 mod catalog;
+#[cfg(windows)]
+mod installer;
 mod ops;
 mod presence;
 mod settings;
@@ -9,7 +11,7 @@ mod sound;
 mod state;
 mod thumbs;
 
-use std::{fs::File, process::Command};
+use std::{fs::File, io, process::Command};
 
 use hub_core::update;
 use slint::ComponentHandle;
@@ -19,11 +21,17 @@ pub(crate) static INDEX: &[u8] = include_bytes!("../../../index/index.json");
 pub fn run() -> Result<(), slint::PlatformError> {
     let exe = std::env::current_exe().ok();
     let dirs = settings::Dirs::find();
-    let _ = std::fs::create_dir_all(&dirs.config);
-    let lock = File::options().create(true).write(true).truncate(false).open(dirs.config.join("lock"));
+    #[cfg(windows)]
+    if let Some(exe) = &exe {
+        if let Some(step) = installer::step(exe) {
+            return installer::run(step, exe.clone(), dirs);
+        }
+        installer::note_version(exe);
+    }
+    let lock = open_lock(&dirs);
     // Two instances would write to the same mods folder, and each deletes what it takes for the
     // leftovers of an interrupted install.
-    if lock.as_ref().is_ok_and(|l| matches!(l.try_lock(), Err(std::fs::TryLockError::WouldBlock))) {
+    if taken(&lock) {
         show_running_instance();
         return Ok(());
     }
@@ -40,6 +48,21 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     }
     Ok(())
+}
+
+/// Opens the lock file without taking the lock, which the app holds while it runs.
+fn open_lock(dirs: &settings::Dirs) -> io::Result<File> {
+    std::fs::create_dir_all(&dirs.config)?;
+    File::options().create(true).write(true).truncate(false).open(dirs.config.join("lock"))
+}
+
+/// Takes the lock until the file is closed. True when another instance already has it.
+fn taken(lock: &io::Result<File>) -> bool {
+    lock.as_ref().is_ok_and(|l| matches!(l.try_lock(), Err(std::fs::TryLockError::WouldBlock)))
+}
+
+fn running(dirs: &settings::Dirs) -> bool {
+    taken(&open_lock(dirs))
 }
 
 #[cfg(windows)]

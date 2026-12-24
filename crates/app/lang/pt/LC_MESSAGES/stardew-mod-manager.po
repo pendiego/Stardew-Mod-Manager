@@ -717,3 +717,45 @@ msgstr "{} mods ligados"
 
 msgid "Shows on your profile what you're doing here."
 msgstr "Mostra no perfil o que você faz aqui."
+
+msgid "Stardew Mod Manager setup"
+msgstr "Instalador do Stardew Mod Manager"
+
+msgid "Install Stardew Mod Manager"
+msgstr "Instalar o Stardew Mod Manager"
+
+msgid "Remove Stardew Mod Manager?"
+msgstr "Remover o Stardew Mod Manager?"
+
+msgid "Stardew Mod Manager was removed"
+msgstr "O Stardew Mod Manager foi removido"
+
+msgid "Your mods and SMAPI stay in the game."
+msgstr "Seus mods e o SMAPI continuam no jogo."
+
+msgid "It's already on this PC. I'll put version {} in its place."
+msgstr "Ele já está neste PC. Vou pôr a versão {} no lugar."
+
+msgid "Only for your user. It doesn't need an administrator."
+msgstr "Só para o seu usuário, sem precisar de administrador."
+
+msgid "Shortcut on the desktop"
+msgstr "Atalho na área de trabalho"
+
+msgid "Also delete my settings"
+msgstr "Apagar também meus ajustes"
+
+msgid "Keep"
+msgstr "Manter"
+
+msgid "Remove"
+msgstr "Remover"
+
+msgid "Stardew Mod Manager is open. Close it and try again."
+msgstr "O Stardew Mod Manager está aberto. Feche e tente de novo."
+
+msgid "I couldn't install the app."
+msgstr "Não consegui instalar o app."
+
+msgid "I couldn't remove the app."
+msgstr "Não consegui remover o app."

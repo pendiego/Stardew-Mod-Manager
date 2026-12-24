@@ -48,6 +48,9 @@ export global Tr {
         if code == "steam_game" { return @tr("A Steam game is open. Close it before setting up Steam."); }
         if code == "steam_config" { return @tr("I couldn't change Steam's settings. Copy the line in Settings and paste it into the game's launch options."); }
         if code == "app_update" { return @tr("I couldn't update the app in this folder. Move it to another folder and try again."); }
+        if code == "app_running" { return @tr("Stardew Mod Manager is open. Close it and try again."); }
+        if code == "app_install" { return @tr("I couldn't install the app."); }
+        if code == "app_remove" { return @tr("I couldn't remove the app."); }
         if code == "io" { return @tr("I couldn't read or write a file."); }
         return code;
     }

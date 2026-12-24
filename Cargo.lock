@@ -4637,6 +4637,8 @@ dependencies = [
  "slint",
  "slint-build",
  "tempfile",
+ "windows",
+ "winreg",
  "winresource",
  "zip",
 ]

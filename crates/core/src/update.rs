@@ -47,6 +47,17 @@ pub fn install(package: &Package, exe: &Path, progress: &dyn Fn(u64, u64)) -> Re
         })
 }
 
+/// Copies `source` to `exe`, which may be running.
+pub fn place(source: &Path, exe: &Path) -> Result<()> {
+    let new = suffixed(exe, ".new");
+    // `fs::copy` keeps the mark Windows puts on downloads, so its checks still cover the copy.
+    if let Err(e) = fs::copy(source, &new) {
+        let _ = fs::remove_file(new);
+        return Err(e.into());
+    }
+    if exe.exists() { swap(&new, exe) } else { Ok(fs::rename(new, exe)?) }
+}
+
 /// Windows lets a running exe be renamed but not overwritten, so the old one stays as `.old`.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
     let _swapping = SWAP.lock();
@@ -147,6 +158,19 @@ mod tests {
         assert_eq!(read(&dir.path().join("stardew-mod-manager.exe.old")), "old");
         undo(&exe).unwrap();
         assert_eq!(read(&exe), "old");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn place_keeps_the_mark_of_a_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let (exe, source) = (app(dir.path()), dir.path().join("Setup.exe"));
+        fs::write(&source, "new").unwrap();
+        let mark = "[ZoneTransfer]\r\nZoneId=3\r\n";
+        fs::write(suffixed(&source, ":Zone.Identifier"), mark).unwrap();
+        place(&source, &exe).unwrap();
+        assert_eq!(read(&exe), "new");
+        assert_eq!(read(&suffixed(&exe, ":Zone.Identifier")), mark);
     }
 
     #[test]

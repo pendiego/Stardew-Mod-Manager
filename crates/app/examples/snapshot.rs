@@ -355,6 +355,18 @@ fn main() {
         let ui = Gallery::new().unwrap();
         set_language_and_art(&ui.global::<Art>(), &args);
         shoot(&ui, &args, &window, &clock);
+    } else if let Some(page) = args.page.strip_prefix("installer") {
+        let ui = InstallerWindow::new().unwrap();
+        set_language_and_art(&ui.global::<Art>(), &args);
+        ui.set_step(if page.starts_with("-remove") { InstallerStep::Remove } else { InstallerStep::Install });
+        ui.set_version("0.1.0".into());
+        ui.set_installed(page == "-again");
+        ui.set_desktop(true);
+        ui.set_busy(args.busy);
+        if page.ends_with("-error") {
+            ui.set_error("app_running".into());
+        }
+        shoot(&ui, &args, &window, &clock);
     } else {
         let ui = AppWindow::new().unwrap();
         set_language_and_art(&ui.global::<Art>(), &args);

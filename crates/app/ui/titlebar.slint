@@ -24,7 +24,10 @@ component WindowButton inherits TouchArea {
 }
 
 export component TitleBar inherits Rectangle {
+    in property <string> title: "Stardew Mod Manager";
     in property <bool> maximized;
+    /// The window keeps its size.
+    in property <bool> fixed;
     callback minimize();
     callback toggle-maximize();
     callback close();
@@ -34,7 +37,11 @@ export component TitleBar inherits Rectangle {
 
     WindowMoveArea {
         TouchArea {
-            double-clicked => { root.toggle-maximize(); }
+            double-clicked => {
+                if !root.fixed {
+                    root.toggle-maximize();
+                }
+            }
         }
     }
     Image {
@@ -50,14 +57,14 @@ export component TitleBar inherits Rectangle {
         x: 52px;
         y: 4px;
         height: 32px;
-        text: "Stardew Mod Manager";
+        text: root.title;
         font-size: Theme.size-body;
         color: Theme.light;
     }
     HorizontalLayout {
         x: parent.width - self.width - (root.maximized ? 0px : 4px);
         y: 0px;
-        width: 144px;
+        width: root.fixed ? 96px : 144px;
         height: 36px;
 
         WindowButton {
@@ -69,7 +76,7 @@ export component TitleBar inherits Rectangle {
                 background: Theme.light;
             }
         }
-        WindowButton {
+        if !root.fixed: WindowButton {
             label: root.maximized ? @tr("Restore") : @tr("Maximize");
             clicked => { root.toggle-maximize(); }
             if !root.maximized: Rectangle {

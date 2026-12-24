@@ -5,7 +5,8 @@ use std::{fmt, io};
 /// Codes: `game_not_found`, `not_a_game_dir`, `game_too_old`, `smapi_missing`, `game_running`,
 /// `network`, `http`, `bad_archive`, `unsafe_archive`, `unsupported_archive`, `no_manifest`,
 /// `xnb_mod`, `checksum`, `folder_exists`, `nexus_unavailable`, `downloads_dir_missing`,
-/// `steam_running`, `steam_game`, `steam_config`, `app_update`, `io`.
+/// `steam_running`, `steam_game`, `steam_config`, `app_update`, `app_running`, `app_install`,
+/// `app_remove`, `io`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub code: &'static str,

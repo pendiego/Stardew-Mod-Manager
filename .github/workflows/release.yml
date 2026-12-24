@@ -42,4 +42,7 @@ jobs:
           printf '{"version":"%s","url":"%s","size":%s,"sha256":"%s"}\n' \
             "${GITHUB_REF_NAME#v}" "$url" "$size" "$sha256" > latest.json
       - name: Publish
-        run: gh release create "$GITHUB_REF_NAME" target/release/stardew-mod-manager.exe latest.json --generate-notes
+        run: |
+          # The same exe: with "setup" in its name, it opens the installer.
+          cp target/release/stardew-mod-manager.exe Stardew-Mod-Manager-Setup.exe
+          gh release create "$GITHUB_REF_NAME" Stardew-Mod-Manager-Setup.exe target/release/stardew-mod-manager.exe latest.json --generate-notes

@@ -43,6 +43,19 @@
 
 The pictures show sample data and the free art. With Stardew Valley installed, the app takes its art and sounds from your own copy.
 
+## Install
+
+<p align="center">
+  <img src="docs/installer.png" width="480" alt="The setup window, with a choice to add a shortcut to the desktop and the Install button">
+</p>
+
+Each release has two files:
+
+- **`Stardew-Mod-Manager-Setup.exe`** installs the app for your user, without asking for administrator permission. To remove it, use **Settings > Apps** in Windows. Your mods and SMAPI stay in the game.
+- **`stardew-mod-manager.exe`** runs from any folder without installing.
+
+The app updates itself either way.
+
 ## First steps
 
 1. Open the app and pick your copy of Stardew Valley. It must be version 1.6.14 or newer.
@@ -65,6 +78,7 @@ The app has no account and no analytics.
 
 | Folder | What is in it |
 |---|---|
+| `%LOCALAPPDATA%\Programs\StardewModManager` | The app, when installed |
 | `%APPDATA%\StardewModManager` | Settings |
 | `%LOCALAPPDATA%\StardewModManager` | Cache |
 | `Mods\.stardew-mod-manager`, in the game's folder | Backups of updated and removed mods |
@@ -77,11 +91,13 @@ You need [Rust](https://rustup.rs) and the C++ tools from [Visual Studio Build T
 cargo run --release -p stardew-mod-manager
 ```
 
+To try the setup, copy the program to a name with `setup` in it and open the copy.
+
 ## Development
 
 Run `cargo test --workspace` before a commit. The interface has its rules in [DESIGN.md](DESIGN.md).
 
-**README pictures.** When a change shows in the app, update this file and render its pictures again. `<page>` is `explore`, `installed` or `drop`:
+**README pictures.** When a change shows in the app, update this file and render its pictures again. `<page>` is `explore`, `installed`, `drop` or `installer`, which needs `--size 760x520`:
 
 ```
 cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --free-art --size 1024x700 --scale 1.5
