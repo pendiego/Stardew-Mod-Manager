@@ -23,6 +23,9 @@ use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
 const LIST_URL: &str = "https://raw.githubusercontent.com/Pathoschild/SmapiCompatibilityList/HEAD/data/mods.jsonc";
+/// The versions SMAPI itself refuses to load.
+const METADATA_URL: &str =
+    "https://raw.githubusercontent.com/Pathoschild/SMAPI/HEAD/src/SMAPI.Web/wwwroot/SMAPI.metadata.json";
 const GRAPHQL_URL: &str = "https://api.github.com/graphql";
 const SMAPI_URL: &str = "https://api.github.com/repos/Pathoschild/SMAPI/releases/latest";
 const MIN_MODS: usize = 4000;
@@ -408,6 +411,49 @@ fn smapi(token: &str) -> AnyResult<SmapiRelease> {
     Ok(SmapiRelease { version, url: asset.browser_download_url, size: asset.size, sha256 })
 }
 
+/// Inclusive version ranges by lower-cased mod ID; a `None` end is unbounded.
+type Broken = HashMap<String, Vec<(Option<Version>, Option<Version>)>>;
+
+/// Reads the `"min~max | Status"` rules of SMAPI's metadata that stop a mod from loading.
+fn broken(source: &str) -> AnyResult<Broken> {
+    let json: Value = json5::from_str(source)?;
+    let mut broken = Broken::new();
+    for entry in json["ModData"].as_object().ok_or("SMAPI metadata has no ModData")?.values() {
+        let Some(entry) = entry.as_object() else { continue };
+        let ranges: Vec<_> = entry
+            .iter()
+            .filter(|(_, status)| matches!(status.as_str(), Some("AssumeBroken" | "Obsolete")))
+            .filter_map(|(key, _)| {
+                let parts: Vec<&str> = key.split('|').map(str::trim).collect();
+                let [range, .., "Status"] = parts[..] else { return None };
+                let (min, max) = range.split_once('~').unwrap_or((range, range));
+                let end = |s: &str| if s.is_empty() { Some(None) } else { s.parse().ok().map(Some) };
+                Some((end(min)?, end(max)?))
+            })
+            .collect();
+        if ranges.is_empty() {
+            continue;
+        }
+        let former = entry.get("FormerIds").and_then(Value::as_str).unwrap_or_default();
+        for id in entry.get("Id").or_else(|| entry.get("ID")).and_then(Value::as_str).into_iter().chain(former.split('|')) {
+            broken.entry(id.trim().to_ascii_lowercase()).or_default().extend(ranges.iter().cloned());
+        }
+    }
+    if broken.is_empty() {
+        return Err("SMAPI metadata lists no broken versions".into());
+    }
+    Ok(broken)
+}
+
+fn is_broken(broken: &Broken, id: &str, version: &str) -> bool {
+    let Ok(version) = version.parse::<Version>() else { return false };
+    broken.get(&id.to_ascii_lowercase()).is_some_and(|ranges| {
+        ranges.iter().any(|(min, max)| {
+            min.as_ref().is_none_or(|min| version >= *min) && max.as_ref().is_none_or(|max| version <= *max)
+        })
+    })
+}
+
 fn main() -> AnyResult<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [flag, out] = args.as_slice() else { return Err("usage: indexer --out <path>".into()) };
@@ -418,6 +464,7 @@ fn main() -> AnyResult<()> {
 
     let mods = list_mods(&String::from_utf8_lossy(&retry(|| net::get_bytes(LIST_URL, &[]))?))?;
     let smapi = smapi(&token)?;
+    let broken = broken(&String::from_utf8_lossy(&retry(|| net::get_bytes(METADATA_URL, &[]))?))?;
 
     let mut seen = HashSet::new();
     let repos: Vec<String> = mods
@@ -444,7 +491,8 @@ fn main() -> AnyResult<()> {
         })
     });
 
-    let releases = releases(&assets, manifests, &mods);
+    let mut releases = releases(&assets, manifests, &mods);
+    releases.retain(|r| !is_broken(&broken, &r.id, &r.version));
     if mods.len() < MIN_MODS || releases.len() < MIN_RELEASES {
         return Err(format!("too few results: {} mods, {} releases", mods.len(), releases.len()).into());
     }
@@ -465,6 +513,20 @@ mod tests {
     use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
     use super::*;
+
+    #[test]
+    fn drops_the_versions_smapi_refuses() {
+        let rules = broken(
+            r#"{"ModData": {
+                "A": {"Id": "x.a", "FormerIds": "x.old", "~6.0.0 | Status": "AssumeBroken"},
+                "B": {"ID": "x.b", "1.0~2.0 | Default | Status": "Obsolete", "~ | UpdateKey": "Nexus:1"},
+            }}"#,
+        )
+        .unwrap();
+        assert!(is_broken(&rules, "X.A", "6.0.0") && is_broken(&rules, "x.old", "1.0"));
+        assert!(!is_broken(&rules, "x.a", "6.0.1") && !is_broken(&rules, "x.other", "1.0"));
+        assert!(is_broken(&rules, "x.b", "2.0") && !is_broken(&rules, "x.b", "0.9"));
+    }
 
     #[test]
     fn reads_manifests_without_downloading_the_zip() {
