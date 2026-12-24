@@ -112,7 +112,7 @@ export global Tr {
         if update == AppUpdate.latest { return @tr("This is the latest version."); }
         if update == AppUpdate.downloading { return @tr("Downloading version {}…", version); }
         if update == AppUpdate.ready { return @tr("Version {} is ready. It opens next time.", version); }
-        if update == AppUpdate.failed { return @tr("I couldn't look for a new version."); }
+        if update == AppUpdate.failed { return @tr("The update didn't work."); }
         return "";
     }
 

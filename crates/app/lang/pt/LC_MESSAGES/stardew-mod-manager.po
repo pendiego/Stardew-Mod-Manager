@@ -664,8 +664,8 @@ msgstr "Baixando a versão {}…"
 msgid "Version {} is ready. It opens next time."
 msgstr "A versão {} está pronta. Ela abre na próxima vez."
 
-msgid "I couldn't look for a new version."
-msgstr "Não consegui procurar versão nova."
+msgid "The update didn't work."
+msgstr "A atualização não deu certo."
 
 msgid "Restart now"
 msgstr "Reiniciar agora"
