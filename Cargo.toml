@@ -7,6 +7,16 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 
+# Local builds: `--profile dev-fast`. No debug assertions, because the automatic update check is off with them.
+[profile.dev-fast]
+inherits = "dev"
+debug = false
+debug-assertions = false
+
+# Drawing in software is too slow without any optimization.
+[profile.dev-fast.package."*"]
+opt-level = 1
+
 [profile.release]
 codegen-units = 1
 lto = true
