@@ -30,7 +30,7 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use crate::{
     AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow, InstalledState, ModRow,
     Page, PlanKind, PlanRow, PlanState, SettingsState, Toast, ToastKind, UpdateRow, UpdatesState, WaitingState, art,
-    catalog::{Catalog, Entry},
+    catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     settings::{Dirs, Settings},
     thumbs::{self, Thumbs},
@@ -38,8 +38,6 @@ use crate::{
 
 /// Key of the SMAPI installation in `State::jobs`; the others are download URLs.
 const SMAPI: &str = "smapi";
-/// SMAPI's own page on Nexus; its download is an installer, not a mod.
-const SMAPI_PAGE: u32 = 2400;
 const QUEUED: i32 = -1;
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -420,6 +418,22 @@ fn connect(ui: &AppWindow, state: &State) {
             }
         })
     });
+    detail.on_install_github(|| {
+        act(|s| {
+            if let Open::Detail(detail) = &s.open {
+                s.propose(detail.entry.roots.iter().map(|id| want(id, None)).collect(), false);
+            }
+        })
+    });
+    detail.on_use_nexus(|| {
+        act(|s| {
+            if let Open::Detail(detail) = &s.open
+                && let Some(page) = detail.entry.nexus
+            {
+                s.assist(page, detail.entry.name.clone(), true);
+            }
+        })
+    });
     detail.on_open_nexus(|| act(|s| s.browse(|_, entry| Some(nexus_page(entry.nexus?)))));
     detail.on_open_github(|| act(|s| s.browse(State::github)));
     detail.on_open_unofficial(|| act(|s| s.browse(|s, entry| Some(s.unofficial(entry)?.1))));
@@ -746,8 +760,8 @@ impl State {
                 s.meta_failed = result.is_err();
                 if let Ok(found) = result {
                     s.meta = found.into_iter().map(|m| (m.id, m)).collect();
-                    if !s.on_nexus() {
-                        s.query();
+                    if !s.on_nexus() || s.offline() {
+                        s.list_index();
                     }
                 }
             },
@@ -777,9 +791,18 @@ impl State {
         );
     }
 
-    /// Explore shows all of Nexus instead of the one-click mods.
+    /// Explore shows all of Nexus, not only the one-click mods.
     fn on_nexus(&self) -> bool {
-        self.ui.upgrade().is_some_and(|ui| ui.global::<ExploreState>().get_source() == 1)
+        self.ui.upgrade().is_some_and(|ui| !ui.global::<ExploreState>().get_one_click())
+    }
+
+    /// Nexus did not answer, so its list shows what the index has.
+    fn offline(&self) -> bool {
+        self.list_failed && !self.entries.iter().any(|e| e.whole_page)
+    }
+
+    fn list_index(&mut self) {
+        self.entries = self.catalog.github(&self.current_query(), &self.meta);
     }
 
     fn current_query(&self) -> Query {
@@ -805,13 +828,16 @@ impl State {
         self.search_timer.stop();
         self.generation += 1;
         self.loading = false;
+        let offline = self.offline();
         self.list_failed = false;
-        if self.on_nexus() {
+        if !self.on_nexus() || offline {
+            self.list_index();
+        } else {
             // Old rows stay until the answer, except those of the other list.
             self.entries.retain(|e| e.whole_page);
+        }
+        if self.on_nexus() {
             self.fetch(0);
-        } else {
-            self.entries = self.catalog.github(&self.current_query(), &self.meta);
         }
     }
 
@@ -832,14 +858,22 @@ impl State {
                     return;
                 }
                 s.loading = false;
-                s.entries.truncate(offset);
                 match result {
                     Ok((pages, total)) => {
                         // A page without rows is the end, whatever the total says.
                         s.total = if pages.is_empty() { 0 } else { total as usize };
+                        s.entries.truncate(offset);
                         s.entries.extend(pages.into_iter().map(|p| s.catalog.page(p)));
+                        if s.entries.len() >= s.total {
+                            s.entries.extend(s.catalog.github_only(&s.current_query(), &s.meta));
+                        }
                     }
-                    Err(_) => s.list_failed = true,
+                    Err(_) => {
+                        s.list_failed = true;
+                        if offset == 0 {
+                            s.list_index();
+                        }
+                    }
                 }
             },
         );
@@ -943,6 +977,8 @@ impl State {
                 let roots = self.copies(entry).map(|m| want(&m.id, None)).collect();
                 self.propose(roots, false);
             }
+            // There is a choice to make.
+            InstallState::Install if !in_dialog && entry.nexus_is_newer() => self.show_detail(entry.clone()),
             InstallState::Install => self.propose(entry.roots.iter().map(|id| want(id, None)).collect(), false),
             InstallState::Incompatible if in_dialog => {
                 let release = entry.ids.iter().find(|id| self.catalog.index.release(id).is_some());
@@ -1299,6 +1335,7 @@ impl State {
                 author: entry.author.as_str().into(),
                 downloads: entry.downloads.min(i32::MAX as u64) as i32,
                 category: entry.category.as_str().into(),
+                both: entry.both(),
                 thumb: entry.nexus.and_then(|n| self.pictures.get(&n).cloned()).unwrap_or_default(),
                 state,
                 progress,
@@ -1445,6 +1482,10 @@ impl State {
         page.set_description(detail.description.as_str().into());
         page.set_loading(detail.loading);
         page.set_requires(needs.join(", ").into());
+        page.set_both(entry.both());
+        page.set_github_version(entry.github_version.as_deref().unwrap_or_default().into());
+        page.set_nexus_version(entry.nexus_version.as_deref().unwrap_or_default().into());
+        page.set_nexus_newer(entry.nexus_is_newer());
         page.set_has_nexus(entry.nexus.is_some());
         page.set_has_github(self.github(entry).is_some());
         page.set_state(state);

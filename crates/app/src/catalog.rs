@@ -8,7 +8,11 @@ use std::{
 use hub_core::{
     index::{Compat, Index},
     nexus::{NexusMod, Query, Sort},
+    version,
 };
+
+/// SMAPI's own page on Nexus; its download is an installer, not a mod.
+pub const SMAPI_PAGE: u32 = 2400;
 
 pub struct Catalog {
     pub index: Arc<Index>,
@@ -36,9 +40,24 @@ pub struct Entry {
     pub summary: String,
     pub author: String,
     pub version: String,
+    /// Of the release that one click installs.
+    pub github_version: Option<String>,
+    pub nexus_version: Option<String>,
     pub downloads: u64,
     pub category: String,
     pub picture: Option<String>,
+}
+
+impl Entry {
+    /// The user can get it from GitHub or from Nexus.
+    pub fn both(&self) -> bool {
+        self.nexus.is_some_and(|page| page != SMAPI_PAGE) && !self.roots.is_empty()
+    }
+
+    pub fn nexus_is_newer(&self) -> bool {
+        self.both()
+            && matches!((&self.nexus_version, &self.github_version), (Some(n), Some(g)) if version::newer(n, g))
+    }
 }
 
 impl Catalog {
@@ -93,6 +112,8 @@ impl Catalog {
                     summary: nexus.map_or(&release.description, |n| &n.summary).clone(),
                     author: release.author.clone(),
                     version: release.version.clone(),
+                    github_version: Some(release.version.clone()),
+                    nexus_version: nexus.map(|n| n.version.clone()),
                     downloads: nexus.map_or(0, |n| n.downloads),
                     category: nexus.map(|n| n.category.clone()).unwrap_or_default(),
                     picture: nexus.and_then(|n| n.thumbnail.clone()),
@@ -112,6 +133,13 @@ impl Catalog {
             Sort::Endorsements => found.sort_by(|a, b| b.2.map(|n| n.endorsements).cmp(&a.2.map(|n| n.endorsements))),
         }
         found.into_iter().map(|(entry, _, _)| entry).collect()
+    }
+
+    /// The releases that no list of Nexus pages would show.
+    pub fn github_only(&self, query: &Query, meta: &HashMap<u32, NexusMod>) -> Vec<Entry> {
+        let mut found = self.github(query, meta);
+        found.retain(|entry| entry.nexus.is_none());
+        found
     }
 
     pub fn page(&self, page: NexusMod) -> Entry {
@@ -137,6 +165,8 @@ impl Catalog {
             name: page.name,
             summary: page.summary,
             author: page.author,
+            github_version: releases().next().map(|r| r.version.clone()),
+            nexus_version: Some(page.version.clone()),
             version: page.version,
             downloads: page.downloads,
             category: page.category,
@@ -220,6 +250,7 @@ mod tests {
                 release("Beta", "b", Some(2)),
                 release("Rude", "c", Some(9)),
                 release("broken", "d", Some(3)),
+                release("Loner", "e", None),
             ],
         })
     }
@@ -231,10 +262,10 @@ mod tests {
             catalog.github(query, meta).into_iter().map(|e| e.name).collect()
         };
         let query = Query::default();
-        assert_eq!(names(&query, &HashMap::new()), ["Alpha", "Beta", "Rude"]);
+        assert_eq!(names(&query, &HashMap::new()), ["Alpha", "Beta", "Loner", "Rude"]);
         let meta: HashMap<u32, NexusMod> =
             [page(1, "First", 5), page(2, "Second", 50), page(9, "Rude", 1)].into_iter().map(|p| (p.id, p)).collect();
-        assert_eq!(names(&query, &meta), ["Beta", "Alpha"]);
+        assert_eq!(names(&query, &meta), ["Beta", "Alpha", "Loner"]);
         assert_eq!(names(&Query { search: "ME first".into(), ..query.clone() }, &meta), ["Alpha"]);
         assert_eq!(names(&Query { category: Some("Maps".into()), adult: true, ..query.clone() }, &meta).len(), 3);
         assert!(names(&Query { category: Some("Items".into()), ..query }, &meta).is_empty());
@@ -248,5 +279,28 @@ mod tests {
         let entry = catalog.page(page(3, "x", 0));
         assert!(entry.incompatible && entry.roots.is_empty());
         assert!(!catalog.page(page(4, "x", 0)).incompatible && !catalog.page(page(77, "x", 0)).incompatible);
+    }
+
+    #[test]
+    fn knows_when_a_mod_is_on_both_sites_and_which_is_newer() {
+        let catalog = catalog();
+        let at = |id: u32, version: &str| {
+            let page = NexusMod { version: version.into(), ..page(id, "Alpha", 0) };
+            let listed = catalog.github(&Query::default(), &HashMap::from([(id, page.clone())]));
+            let listed = listed.into_iter().find(|e| e.nexus == Some(id));
+            let page = catalog.page(page);
+            if let Some(listed) = listed {
+                assert_eq!((listed.both(), listed.nexus_is_newer()), (page.both(), page.nexus_is_newer()));
+            }
+            (page.both(), page.nexus_is_newer())
+        };
+        assert_eq!(at(1, "1.1"), (true, true));
+        assert_eq!(at(1, "1.0"), (true, false));
+        assert_eq!(at(1, "newest"), (true, false));
+        assert_eq!(at(77, "9.0"), (false, false));
+        let smapi = Entry { nexus: Some(SMAPI_PAGE), roots: vec!["x".into()], ..Entry::default() };
+        assert!(!smapi.both());
+        let alone = catalog.github_only(&Query::default(), &HashMap::new());
+        assert_eq!(alone.iter().map(|e| (e.name.as_str(), e.both())).collect::<Vec<_>>(), [("Loner", false)]);
     }
 }

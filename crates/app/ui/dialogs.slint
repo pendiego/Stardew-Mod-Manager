@@ -18,10 +18,17 @@ export global DetailState {
     in property <string> requires;
     in property <bool> has-nexus;
     in property <bool> has-github;
+    /// The user can choose the site; the versions are empty when unknown.
+    in property <bool> both;
+    in property <string> github-version;
+    in property <string> nexus-version;
+    in property <bool> nexus-newer;
     in property <InstallState> state;
     in property <int> progress;
 
     callback act();
+    callback install-github();
+    callback use-nexus();
     callback open-nexus();
     callback open-github();
     callback open-unofficial();
@@ -83,17 +90,53 @@ component Modal inherits Rectangle {
     }
 }
 
+/// One of the two sites that have the mod.
+component SiteRow inherits HorizontalLayout {
+    in property <string> site;
+    in property <string> version;
+    in property <bool> recommended;
+    in property <string> how;
+    in property <string> action;
+    callback clicked();
+
+    height: 56px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Title {
+            font-size: 20px;
+            text: root.site + (root.version != "" ? " " + root.version : "") + (root.recommended ? "  ·  " + @tr("recommended") : "");
+        }
+        Body {
+            color: Theme.soft;
+            text: root.how;
+        }
+    }
+    GameButton {
+        width: 192px;
+        modal: true;
+        text: root.action;
+        primary: root.recommended;
+        clicked => { root.clicked(); }
+    }
+}
+
 component DetailDialog inherits Modal {
+    property <bool> choice: DetailState.both && DetailState.state == InstallState.install;
+    property <bool> short: root.choice && root.height < 720px;
+
     box-width: 920px;
     box-height: Math.min(Math.floor((root.height - 64px) / 4px) * 4px, 640px);
 
     VerticalLayout {
         spacing: 16px;
         HorizontalLayout {
-            height: 216px;
+            height: root.short ? 168px : 216px;
             spacing: 24px;
             Rectangle {
-                width: 336px;
+                width: root.short ? 264px : 336px;
                 background: Theme.slot;
                 Image {
                     width: 100%;
@@ -162,6 +205,24 @@ component DetailDialog inherits Modal {
                 offset <=> flick.content-y;
             }
         }
+        if root.choice: VerticalLayout {
+            SiteRow {
+                site: "GitHub";
+                version: DetailState.github-version;
+                recommended: !DetailState.nexus-newer;
+                how: @tr("I download and install it.");
+                action: @tr("Install");
+                clicked => { DetailState.install-github(); }
+            }
+            SiteRow {
+                site: "Nexus";
+                version: DetailState.nexus-version;
+                recommended: DetailState.nexus-newer;
+                how: @tr("You download it on the page, I install it.");
+                action: @tr("Open Nexus");
+                clicked => { DetailState.use-nexus(); }
+            }
+        }
         HorizontalLayout {
             height: 48px;
             spacing: 8px;
@@ -181,7 +242,7 @@ component DetailDialog inherits Modal {
                     reject
                 }
             }
-            if DetailState.has-nexus: GameButton {
+            if DetailState.has-nexus && !root.choice: GameButton {
                 modal: true;
                 text: "Nexus";
                 primary: false;
@@ -205,7 +266,7 @@ component DetailDialog inherits Modal {
                 text: @tr("Install anyway");
                 clicked => { DetailState.act(); }
             }
-            if DetailState.state != InstallState.incompatible && DetailState.state != InstallState.installed: ActionButton {
+            if !root.choice && DetailState.state != InstallState.incompatible && DetailState.state != InstallState.installed: ActionButton {
                 modal: true;
                 state: DetailState.state;
                 progress: DetailState.progress;

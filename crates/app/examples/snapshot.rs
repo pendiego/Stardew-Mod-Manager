@@ -87,6 +87,7 @@ fn rows(scale: f32) -> ModelRc<ModRow> {
         author: author.into(),
         downloads,
         category: category.into(),
+        both: matches!(i, 1 | 2 | 6),
         thumb: if i % 3 == 2 { Image::default() } else { thumb(scale, [90, 60 + 20 * i as u8, 140]) },
         state,
         progress: 42,
@@ -103,6 +104,10 @@ fn fill(ui: &AppWindow, args: &Args) {
     let toast = |id, kind, code: &str, detail: &str, undo| Toast { id, kind, code: code.into(), detail: detail.into(), count: 1, undo };
     let (page, dialog) = match args.page.as_str() {
         "explore" => (Page::Explore, Dialog::None),
+        "offline" => {
+            ui.global::<ExploreState>().set_failed(true);
+            (Page::Explore, Dialog::None)
+        }
         "installed" => (Page::Installed, Dialog::None),
         "updates" => (Page::Updates, Dialog::None),
         "settings" | "settings-prefs" | "settings-storage" | "settings-about" => {
@@ -111,7 +116,7 @@ fn fill(ui: &AppWindow, args: &Args) {
             ui.global::<SettingsState>().set_section(section as i32);
             (Page::Settings, Dialog::None)
         }
-        "detail" => (Page::Explore, Dialog::Detail),
+        "detail" | "detail-both" => (Page::Explore, Dialog::Detail),
         "plan" => (Page::Explore, Dialog::Plan),
         "waiting" => (Page::Explore, Dialog::Waiting),
         "firstrun" => {
@@ -207,6 +212,16 @@ fn fill(ui: &AppWindow, args: &Args) {
     detail.set_has_nexus(true);
     detail.set_has_github(true);
     detail.set_state(InstallState::Incompatible);
+    if args.page == "detail-both" {
+        detail.set_note("".into());
+        detail.set_broke_in("".into());
+        detail.set_unofficial("".into());
+        detail.set_both(true);
+        detail.set_github_version("1.26.0".into());
+        detail.set_nexus_version("1.27.0".into());
+        detail.set_nexus_newer(true);
+        detail.set_state(InstallState::Install);
+    }
 
     let row = |kind, name: &str, size, state| PlanRow { kind, name: name.into(), size, state };
     let plan = ui.global::<PlanState>();

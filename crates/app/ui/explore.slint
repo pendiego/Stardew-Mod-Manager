@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Art } from "theme.slint";
-import { Title, Body, Bubble, Control, ActionButton, EmptyState, Segmented, Select, Field, ScrollBar, Notice, SideItem } from "widgets.slint";
+import { Title, Body, Bubble, Control, GameButton, ActionButton, EmptyState, Select, Field, ScrollBar, Notice, SideItem } from "widgets.slint";
 import { InstallState, Tr } from "text.slint";
 import { Hub } from "hub.slint";
 
@@ -12,6 +12,8 @@ export struct ModRow {
     /// Zero when unknown.
     downloads: int,
     category: string,
+    /// On GitHub and on Nexus.
+    both: bool,
     /// 112x72 logical pixels, or empty.
     thumb: image,
     state: InstallState,
@@ -21,8 +23,8 @@ export struct ModRow {
 export global ExploreState {
     in property <[ModRow]> rows;
     in-out property <string> search;
-    /// 0: one click from GitHub, 1: everything on Nexus.
-    in-out property <int> source;
+    /// Only what installs without a visit to Nexus.
+    in-out property <bool> one-click;
     in-out property <int> sort;
     /// Nexus name, empty for all.
     in-out property <string> category;
@@ -65,7 +67,7 @@ export global ExploreState {
     /// Nexus did not answer.
     in property <bool> failed;
 
-    /// Source, sort or category changed.
+    /// Filter, sort or category changed.
     callback query-changed();
     callback search-edited();
     /// The end of the list is close.
@@ -78,6 +80,9 @@ export global ExploreState {
 
 component ModRowView inherits Control {
     in property <ModRow> mod;
+    /// No room next to the name.
+    in property <bool> compact;
+    property <string> sites: "GitHub + Nexus";
     callback act();
     callback shown();
 
@@ -110,9 +115,24 @@ component ModRowView inherits Control {
         y: 12px;
         width: button.x - 16px - self.x;
         height: 80px;
-        Title {
+        HorizontalLayout {
             height: 32px;
-            text: root.mod.name;
+            spacing: 8px;
+            Title {
+                horizontal-stretch: 1;
+                text: root.mod.name;
+            }
+            if root.mod.both && !root.compact: Rectangle {
+                y: 4px;
+                width: Theme.grid(tag.preferred-width) + 24px;
+                height: 28px;
+                background: Theme.slot;
+                border-width: 4px;
+                border-color: Theme.soft;
+                tag := Body {
+                    text: root.sites;
+                }
+            }
         }
         Body {
             height: 24px;
@@ -121,7 +141,7 @@ component ModRowView inherits Control {
         Body {
             height: 24px;
             color: Theme.soft;
-            text: root.mod.author
+            text: (root.mod.both && root.compact ? root.sites + "  ·  " : "") + root.mod.author
                 + (root.mod.downloads > 0 ? "  ·  " + Tr.downloads(root.mod.downloads) : "")
                 + (root.mod.category != "" ? "  ·  " + Tr.category(root.mod.category) : "");
         }
@@ -162,7 +182,7 @@ export component Explore inherits Rectangle {
             clicked => { Hub.install-smapi(); }
         }
         if Hub.smapi-installed && ExploreState.failed: Notice {
-            text: Tr.error("nexus_unavailable");
+            text: @tr("Nexus didn't answer. Showing the one-click mods.");
             action: @tr("Try again");
             clicked => { ExploreState.retry(); }
         }
@@ -258,10 +278,15 @@ export component Explore inherits Rectangle {
                     ExploreState.search-edited();
                 }
             }
-            Segmented {
-                options: root.width < 1040px ? [@tr("1 click"), @tr("All")] : [@tr("1 click (GitHub)"), @tr("All (Nexus)")];
-                current <=> ExploreState.source;
-                selected => { root.query(); }
+            GameButton {
+                text: @tr("1 click only");
+                primary: ExploreState.one-click;
+                accessible-checkable: true;
+                accessible-checked: ExploreState.one-click;
+                clicked => {
+                    ExploreState.one-click = !ExploreState.one-click;
+                    root.query();
+                }
             }
             Select {
                 name: @tr("Sort by");
@@ -288,6 +313,7 @@ export component Explore inherits Rectangle {
                 ModRowView {
                     y: 0px;
                     mod: mod;
+                    compact: root.width < 1040px;
                     clicked => { ExploreState.open(i); }
                     act => { ExploreState.act(i); }
                     shown => { ExploreState.need-thumb(i); }
@@ -298,7 +324,7 @@ export component Explore inherits Rectangle {
                 }
             }
         }
-        if ExploreState.rows.length == 0 && !ExploreState.failed: EmptyState {
+        if ExploreState.rows.length == 0: EmptyState {
             y: list.y;
             width: list.width;
             height: list.height;

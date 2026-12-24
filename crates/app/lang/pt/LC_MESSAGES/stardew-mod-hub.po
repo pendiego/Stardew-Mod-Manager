@@ -119,18 +119,6 @@ msgstr "Interiores"
 msgid "Search mods"
 msgstr "Buscar mods"
 
-msgid "1 click"
-msgstr "1 clique"
-
-msgid "All"
-msgstr "Todos"
-
-msgid "1 click (GitHub)"
-msgstr "1 clique (GitHub)"
-
-msgid "All (Nexus)"
-msgstr "Todos (Nexus)"
-
 msgid "Sort by"
 msgstr "Ordenar por"
 
@@ -576,3 +564,21 @@ msgstr "Imagens e dados baixados ({}). Pode apagar."
 
 msgid "Copies used by Undo ({})."
 msgstr "Cópias usadas pelo Desfazer ({})."
+
+msgid "1 click only"
+msgstr "Só 1 clique"
+
+msgid "Nexus didn't answer. Showing the one-click mods."
+msgstr "O Nexus não respondeu. Mostrando os de 1 clique."
+
+msgid "recommended"
+msgstr "recomendada"
+
+msgid "I download and install it."
+msgstr "Eu baixo e instalo."
+
+msgid "You download it on the page, I install it."
+msgstr "Você baixa na página e eu instalo."
+
+msgid "Open Nexus"
+msgstr "Abrir o Nexus"
