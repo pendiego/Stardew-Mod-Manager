@@ -1,9 +1,10 @@
 //! Renders one page to a PNG with sample data, the way the app draws it.
 //!
-//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--free-art] [--at 60] [--busy] [--bench]`
+//! `cargo run --profile dev-fast --example snapshot -- <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--scenes] [--at 60] [--busy] [--bench]`
 //!
 //! `--at` is the milliseconds since the page opened; without it every animation is over.
 //! `--busy` shows the loading states.
+//! `--scenes` puts pieces of the app's art in the mods' pictures, for the README.
 
 use std::{
     cell::Cell,
@@ -39,7 +40,7 @@ struct Args {
     size: (f32, f32),
     scale: f32,
     lang: String,
-    game_art: bool,
+    scenes: bool,
     at: Duration,
     busy: bool,
     bench: bool,
@@ -49,7 +50,7 @@ fn args() -> Option<Args> {
     let mut args = std::env::args().skip(1);
     let (page, out) = (args.next()?, args.next()?.into());
     let at = Duration::from_secs(10);
-    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), game_art: true, at, busy: false, bench: false };
+    let mut a = Args { page, out, size: (1280., 800.), scale: 1., lang: "en".into(), scenes: false, at, busy: false, bench: false };
     while let Some(flag) = args.next() {
         match flag.as_str() {
             "--size" => {
@@ -59,7 +60,7 @@ fn args() -> Option<Args> {
             }
             "--scale" => a.scale = args.next()?.parse().ok()?,
             "--lang" => a.lang = args.next()?,
-            "--free-art" => a.game_art = false,
+            "--scenes" => a.scenes = true,
             "--at" => a.at = Duration::from_millis(args.next()?.parse().ok()?),
             "--bench" => a.bench = true,
             "--busy" => a.busy = true,
@@ -81,7 +82,7 @@ fn thumb(scale: f32, tint: [u8; 3]) -> Image {
     Image::from_rgba8(buffer)
 }
 
-/// A piece of the free art on a field. The README shows these pages, so no mod's own picture.
+/// A piece of the app's art on a field. The README shows these pages, so no mod's own picture.
 fn scene(scale: f32, piece: &str, sky: [u8; 3]) -> Image {
     let ui = concat!(env!("CARGO_MANIFEST_DIR"), "/ui/");
     let art = image::open(format!("{ui}{piece}.png")).unwrap().into_rgba8();
@@ -133,10 +134,10 @@ fn rows(args: &Args) -> ModelRc<ModRow> {
         downloads,
         category: category.into(),
         both: matches!(i, 1 | 2 | 6),
-        thumb: match (args.game_art, i % 3) {
-            (false, _) => scene(args.scale, scenes[i % 5].0, scenes[i % 5].1),
-            (true, 2) => Image::default(),
-            (true, _) => thumb(args.scale, [90, 60 + 20 * i as u8, 140]),
+        thumb: match (args.scenes, i % 3) {
+            (true, _) => scene(args.scale, scenes[i % 5].0, scenes[i % 5].1),
+            (false, 2) => Image::default(),
+            (false, _) => thumb(args.scale, [90, 60 + 20 * i as u8, 140]),
         },
         state,
         progress: 42,
@@ -331,20 +332,9 @@ fn fill(ui: &AppWindow, args: &Args) {
     ui.global::<WaitingState>().set_name("Farm Type Manager (FTM), under a name so long that it needs a second line".into());
 }
 
-fn set_language_and_art(art: &Art, args: &Args) {
-    slint::select_bundled_translation(&args.lang).unwrap();
-    if args.game_art {
-        let dir = hub_core::game::known().into_iter().next().expect("Stardew Valley not found; use --free-art");
-        let start = Instant::now();
-        let pieces = art::load(&dir).unwrap();
-        println!("art decoded in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
-        art::apply(art, pieces);
-    }
-}
-
 fn main() {
     let Some(args) = args() else {
-        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--free-art] [--at 60] [--busy] [--bench]");
+        eprintln!("usage: snapshot <page> <out.png> [--size 1280x800] [--scale 1.25] [--lang pt] [--scenes] [--at 60] [--busy] [--bench]");
         std::process::exit(2);
     };
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
@@ -353,11 +343,11 @@ fn main() {
 
     if args.page == "gallery" {
         let ui = Gallery::new().unwrap();
-        set_language_and_art(&ui.global::<Art>(), &args);
+        slint::select_bundled_translation(&args.lang).unwrap();
         shoot(&ui, &args, &window, &clock);
     } else if let Some(page) = args.page.strip_prefix("installer") {
         let ui = InstallerWindow::new().unwrap();
-        set_language_and_art(&ui.global::<Art>(), &args);
+        slint::select_bundled_translation(&args.lang).unwrap();
         ui.set_step(if page.starts_with("-remove") { InstallerStep::Remove } else { InstallerStep::Install });
         ui.set_version("0.1.0".into());
         ui.set_installed(page == "-again");
@@ -369,7 +359,7 @@ fn main() {
         shoot(&ui, &args, &window, &clock);
     } else {
         let ui = AppWindow::new().unwrap();
-        set_language_and_art(&ui.global::<Art>(), &args);
+        slint::select_bundled_translation(&args.lang).unwrap();
         fill(&ui, &args);
         shoot(&ui, &args, &window, &clock);
     }

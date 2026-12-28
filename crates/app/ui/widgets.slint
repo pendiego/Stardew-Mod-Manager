@@ -80,7 +80,7 @@ component Slice inherits Image {
 }
 
 /// Not Slint's own nine-slice: that one ties the image's density to logical pixels,
-/// which gives uneven art pixels at 125, 150 and 175% (see DENSITY in src/art.rs).
+/// which gives uneven art pixels at 125, 150 and 175% (see DENSITY in art/export.lua).
 component NineSlice inherits Rectangle {
     in property <Frame> art;
     property <length> unit: Math.max(1, Math.round(4px / 1phx)) * 1phx;
@@ -112,7 +112,7 @@ export component Panel inherits Skin {
     art: Art.frame;
 }
 
-/// List row. The border is 20px.
+/// List row. The border is 16px.
 export component RowFrame inherits Skin {
     art: Art.row;
 }

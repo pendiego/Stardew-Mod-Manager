@@ -1,6 +1,6 @@
 # Design
 
-The interface should read like a part of Stardew Valley. It uses two pixel fonts and the game's own textures, cut from the player's copy at run time. Without a game it uses similar free art. Read this before adding a screen.
+The interface should read like a part of Stardew Valley. It uses two pixel fonts and its own art and sounds, drawn and made for the app in the game's style. Read this before adding a screen.
 
 ## The 4px grid
 
@@ -17,7 +17,7 @@ All of them are in `crates/app/ui/theme.slint`.
 |---|---|
 | `Theme.ink` | Text, focus outline, the dim behind a dialog |
 | `Theme.soft` | Secondary text, plain borders |
-| `Theme.slot` | Empty places: scroll track, thumbnail, the window without a sky |
+| `Theme.slot` | Empty places: scroll track, thumbnail, the window without the landscape |
 | `Theme.light` | Hover, text on a dark fill |
 | `Theme.button` | The chosen item, the current step, the outline of a focused text field |
 | `Theme.danger` | Errors and problems |
@@ -32,7 +32,7 @@ All in `widgets.slint`, except the dialog base.
 | Component | When to use it |
 |---|---|
 | `Panel` | The window's content area and dialogs. 24px border |
-| `RowFrame` | One row of a list. 20px border |
+| `RowFrame` | One row of a list. 16px border |
 | `Bubble` | Menus, toasts and other small boxes. 16px border |
 | `Title`, `Body` | All text |
 | `GameButton` | An action. `primary: false` for the secondary ones, `filled` for a percentage |
@@ -58,10 +58,17 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 
 ## Art
 
-- The art comes from the user's game. Until it is read, and without a game, the interface shows the free art in `ui/art`, credited in `theme.slint`. Check it with `--free-art`. Never commit the game's art.
+- All art is the app's own. The sprites are `.aseprite` files in `crates/app/art`, and `global Art` in `theme.slint` gives their images to the interface. No game assets are used.
+- `ui/art` is written from the sprites, so do not edit it by hand. From the root of the repository:
+
+  ```
+  Aseprite --batch --script-param app=crates/app --script crates/app/art/export.lua
+  ```
+
+- A new piece is a sprite in `crates/app/art` plus a property in `global Art`. A frame also needs a slice with a 9-patch centre that matches its borders in `theme.slint`.
+- Pieces are stored at 12 pixels per art pixel, with every edge moved one pixel up and left (`BIAS` in `art/export.lua`), except the slice edges of a frame, because stretching turns the stray pixel into a band. `landscape` is stored at one pixel per art pixel.
 - `Icon` and `Sprite` size and place art on whole physical pixels. A plain `Image` does not.
 - Frames use our own nine-slice. Slint's ties the image density to logical pixels, which breaks at 125, 150 and 175%.
-- A new piece goes in `PIECES` in `src/art.rs`, with a property in `global Art` and a free image in `ui/art` as its default. Those are stored at 12 pixels per art pixel, with every edge moved one pixel up and left (`BIAS` in `src/art.rs`). Where two colors meet on a slice edge of a frame, leave that edge unmoved, because stretching turns the stray pixel into a band.
 
 ## Motion
 
@@ -89,7 +96,7 @@ Dialogs inherit `Modal` (`dialogs.slint`). It dims the page, closes on a click o
 - Work that can take more than an instant sets `loading`: the button shows `Dots` instead of its text, keeps its width and takes no other click. Use `enabled: false` only for what cannot be done now.
 - A button that opens a web page, a folder, a file dialog or the game sets `opens`, because nothing tells us when the other window shows.
 - Explore keeps the old rows, dimmed, while it waits for new ones. An empty list sets `loading` on its `EmptyState`.
-- `src/sound.rs` maps each `Sound` to the game's effect. A new one must be a cue that plays one wave of at most 1 MiB, without events or variations.
+- `src/sound.rs` makes the effect of each `Sound`. A new one is a list of notes in `CUES`.
 - Check with `snapshot <page> <out.png> --busy`.
 
 ## Words
@@ -117,4 +124,4 @@ It only reads what is written. Computed sizes are on you: use `Theme.grid` and `
 cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- gallery gallery.png
 ```
 
-`--scale 1.5`, `--lang pt` and `--free-art` work here as for every other page. Without `--free-art` the game must be installed.
+`--scale 1.5` and `--lang pt` work here as for every other page.

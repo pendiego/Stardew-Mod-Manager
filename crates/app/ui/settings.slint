@@ -187,7 +187,7 @@ component PreferencesSection inherits Section {
     }
     Card {
         name: @tr("Sounds");
-        value: @tr("Plays the game's own sounds.");
+        value: @tr("Plays a sound when you click and when something is done.");
         Segmented {
             options: [@tr("Off"), @tr("On")];
             current: SettingsState.muted ? 0 : 1;
@@ -309,7 +309,7 @@ component AboutSection inherits Section {
     name: @tr("About");
     AppCard { }
     RowFrame {
-        height: 192px;
+        height: 160px;
         VerticalLayout {
             padding: 20px;
             padding-top: 16px;
@@ -322,7 +322,6 @@ component AboutSection inherits Section {
             for credit in [
                 { text: "SMAPI compatibility list, Pathoschild (MIT)", url: "https://github.com/Pathoschild/SmapiCompatibilityList" },
                 { text: "Stardew Valley Wiki (CC BY-NC-SA 3.0)", url: "https://stardewvalleywiki.com/Modding:Mod_compatibility" },
-                { text: "Honeyfield, Lowbit Lab Pixel (CC0 1.0)", url: "https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield" },
                 { text: "Pixelify Sans, Jersey 20 (OFL 1.1)", url: "https://github.com/eifetx/Pixelify-Sans" },
             ]: Link {
                 text: credit.text;
@@ -339,7 +338,7 @@ component AboutSection inherits Section {
             spacing: 8px;
             Body {
                 wrap: word-wrap;
-                text: @tr("With the game installed, the art and the sounds come from your own copy.");
+                text: @tr("The art and the sounds were made for this app.");
             }
             Body {
                 wrap: word-wrap;

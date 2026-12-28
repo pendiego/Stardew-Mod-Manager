@@ -29,6 +29,7 @@
 - **Turns mods off without deleting them**, and shows what is wrong with the others, such as a missing mod or an old XNB mod.
 - **Sets up the game.** It finds your copy, installs SMAPI and makes Steam's Play button open the game with mods.
 - **Speaks English and Portuguese.**
+- **Has its own pixel art and sound effects**, so it looks the same with or without the game. You can turn the sounds off.
 
 <table>
   <tr>
@@ -41,7 +42,7 @@
   </tr>
 </table>
 
-The pictures show sample data and the free art. With Stardew Valley installed, the app takes its art and sounds from your own copy.
+The pictures show sample data.
 
 ## Install
 
@@ -100,7 +101,13 @@ Run `cargo test --workspace` before a commit. The interface has its rules in [DE
 **README pictures.** When a change shows in the app, update this file and render its pictures again. `<page>` is `explore`, `installed`, `drop` or `installer`, which needs `--size 760x520`:
 
 ```
-cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --free-art --size 1024x700 --scale 1.5
+cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --scenes --size 1024x700 --scale 1.5
+```
+
+**Art.** The sprites are the `.aseprite` files in `crates/app/art`. After changing one, write `crates/app/ui/art` again with [Aseprite](https://www.aseprite.org):
+
+```
+Aseprite --batch --script-param app=crates/app --script crates/app/art/export.lua
 ```
 
 **Mod index.** `index/index.json` is built from the SMAPI compatibility list and GitHub releases:
@@ -115,7 +122,7 @@ GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- -
 
 - [SMAPI](https://smapi.io) by Pathoschild loads the mods. The app downloads it from its own releases, and reads the versions it refuses to load from [its metadata](https://github.com/Pathoschild/SMAPI/blob/HEAD/src/SMAPI.Web/wwwroot/SMAPI.metadata.json).
 - Mod compatibility data: the [SMAPI compatibility list](https://github.com/Pathoschild/SmapiCompatibilityList) by Pathoschild ([MIT](https://github.com/Pathoschild/SmapiCompatibilityList/blob/HEAD/LICENSE)) and the [Stardew Valley Wiki](https://stardewvalleywiki.com/Modding:Mod_compatibility) contributors ([CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/)).
-- Art: [Honeyfield](https://lowbitlab-pixelart.itch.io/free-cozy-farm-pixel-starter-honeyfield) by Lowbit Lab Pixel (CC0 1.0). No game assets are included.
+- Art and sounds: made for this app. The sprites are in [crates/app/art](crates/app/art). No game assets are included.
 - Fonts: [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) and [Jersey 20](https://github.com/scfried/soft-type-jersey) (OFL 1.1).
 - Interface: [Slint](https://slint.dev).
 

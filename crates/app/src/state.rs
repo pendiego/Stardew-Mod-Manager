@@ -32,9 +32,9 @@ use slint::{
 };
 
 use crate::{
-    AppUpdate, AppWindow, Art, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
+    AppUpdate, AppWindow, Dialog, DetailState, ExploreState, Hub, INDEX, InstallState, InstalledRow,
     InstalledState, ModRow, Page, PlanKind, PlanRow, PlanState, SettingsState, SetupState, Sound, SteamStatus,
-    Toast, ToastKind, Tr, UpdateRow, UpdatesState, WaitingState, art,
+    Toast, ToastKind, Tr, UpdateRow, UpdatesState, WaitingState,
     catalog::{Catalog, Entry, SMAPI_PAGE},
     ops::{self, Outcome},
     presence::{self, Activity},
@@ -848,16 +848,7 @@ impl State {
         self.updates.clear();
         // An answer for the previous game is dropped.
         self.checking = false;
-        let (from, opened, sounds) = (dir.clone(), dir.clone(), dir.clone());
-        thread::spawn(move || sound::load(&sounds));
-        background(
-            move || art::load(&dir),
-            move |s, pieces| {
-                if let (Some(ui), Ok(pieces), true) = (s.ui.upgrade(), pieces, s.game == Some(from)) {
-                    art::apply(&ui.global::<Art>(), pieces);
-                }
-            },
-        );
+        let opened = dir;
         self.op(
             |game| install::cleanup_tmp(&game.join("Mods")),
             move |s, ()| {

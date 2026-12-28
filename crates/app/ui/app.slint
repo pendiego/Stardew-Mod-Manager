@@ -1,4 +1,4 @@
-import { Theme, Art, Frame } from "theme.slint";
+import { Theme, Art } from "theme.slint";
 import { Hub, Page, Dialog, SteamStatus, Toast, ToastKind, Sound } from "hub.slint";
 import { Panel, Tab, GameButton } from "widgets.slint";
 import { Explore, ExploreState, ModRow } from "explore.slint";
@@ -10,7 +10,7 @@ import { Overlays, DetailState, PlanState, PlanKind, PlanRow, WaitingState } fro
 import { TitleBar } from "titlebar.slint";
 import { InstallState, Tr } from "text.slint";
 
-export { Art, Frame, Hub, Page, Dialog, SteamStatus, Toast, ToastKind, Sound, ExploreState, ModRow, InstallState, Tr }
+export { Hub, Page, Dialog, SteamStatus, Toast, ToastKind, Sound, ExploreState, ModRow, InstallState, Tr }
 export { InstalledState, InstalledRow, UpdatesState, UpdateRow, SettingsState, SetupState }
 export { DetailState, PlanState, PlanKind, PlanRow, WaitingState }
 export { Gallery } from "gallery.slint";
@@ -71,14 +71,15 @@ export component AppWindow inherits Window {
     default-font-size: Theme.size-body;
     forward-focus: shortcuts;
 
-    if Art.sky.width > 0: Image {
-        // Covers the window at a whole number of physical pixels per art pixel.
-        property <length> unit: Math.ceil(Math.max(root.width / (self.source.width * 1phx), root.height / (self.source.height * 1phx))) * 1phx;
+    Image {
+        // One art pixel is 4px, or more where that does not cover the window.
+        property <length> unit: Math.max(Math.round(4px / 1phx), Math.ceil(Math.max(root.width / (self.source.width * 1phx), root.height / (self.source.height * 1phx)))) * 1phx;
         x: Math.round((root.width - self.width) / 2phx) * 1phx;
-        y: root.height - self.height;
+        // From the top, because the horizon shows between the tabs and the Play button.
+        y: 0px;
         width: self.source.width * self.unit;
         height: self.source.height * self.unit;
-        source: Art.sky;
+        source: Art.landscape;
         image-fit: fill;
         image-rendering: pixelated;
         accessible-role: none;
@@ -129,10 +130,10 @@ export component AppWindow inherits Window {
             spacing: 4px;
             accessible-role: tab-list;
 
-            PageTab { page: Page.explore; compact: root.width < 1100px; text: @tr("Explore"); icon: Art.search; icon-k: 2; }
-            PageTab { page: Page.installed; compact: root.width < 1100px; text: @tr("tab" => "Installed"); icon: Art.backpack; }
-            PageTab { page: Page.updates; compact: root.width < 1100px; text: Hub.update-count > 0 ? @tr("Updates ({})", Hub.update-count) : @tr("Updates"); icon: Art.mail; }
-            PageTab { page: Page.settings; compact: root.width < 1100px; text: @tr("Settings"); icon: Art.settings; }
+            PageTab { page: Page.explore; compact: root.width < 1136px; text: @tr("Explore"); icon: Art.search; icon-k: 2; }
+            PageTab { page: Page.installed; compact: root.width < 1136px; text: @tr("tab" => "Installed"); icon: Art.backpack; }
+            PageTab { page: Page.updates; compact: root.width < 1136px; text: Hub.update-count > 0 ? @tr("Updates ({})", Hub.update-count) : @tr("Updates"); icon: Art.mail; }
+            PageTab { page: Page.settings; compact: root.width < 1136px; text: @tr("Settings"); icon: Art.settings; }
         }
 
         if !Hub.setup: GameButton {

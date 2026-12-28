@@ -53,32 +53,30 @@ export struct Frame {
     left: int,
 }
 
-// src/art.rs replaces these with pieces of the user's own game. Until then, and without a game,
-// they come from Honeyfield by Lowbit Lab Pixel (CC0 1.0), except search, backpack, mail, play and
-// alert, drawn for the app.
+// Drawn for the app. art/export.lua writes these images from the sprites in crates/app/art.
 export global Art {
-    /// Image pixels per art pixel, except in `sky`.
-    in property <int> density: 12;
+    /// Image pixels per art pixel, except in `landscape`.
+    out property <int> density: 12;
 
-    in property <Frame> frame: { image: @image-url("art/frame.png"), top: 6, right: 6, bottom: 6, left: 6 };
-    in property <Frame> row: { image: @image-url("art/row.png"), top: 5, right: 5, bottom: 5, left: 5 };
-    in property <Frame> button: { image: @image-url("art/button.png"), top: 5, right: 5, bottom: 5, left: 5 };
-    in property <Frame> tab: { image: @image-url("art/tab.png"), top: 4, right: 4, bottom: 2, left: 4 };
-    in property <Frame> bubble: { image: @image-url("art/bubble.png"), top: 4, right: 4, bottom: 4, left: 4 };
-    in property <Frame> field: { image: @image-url("art/field.png"), top: 4, right: 4, bottom: 4, left: 4 };
+    out property <Frame> frame: { image: @image-url("art/frame.png"), top: 6, right: 6, bottom: 6, left: 6 };
+    out property <Frame> row: { image: @image-url("art/row.png"), top: 4, right: 4, bottom: 4, left: 4 };
+    out property <Frame> button: { image: @image-url("art/button.png"), top: 4, right: 4, bottom: 4, left: 4 };
+    out property <Frame> tab: { image: @image-url("art/tab.png"), top: 4, right: 4, bottom: 2, left: 4 };
+    out property <Frame> bubble: { image: @image-url("art/bubble.png"), top: 4, right: 4, bottom: 4, left: 4 };
+    out property <Frame> field: { image: @image-url("art/field.png"), top: 4, right: 4, bottom: 4, left: 4 };
 
-    in property <image> search: @image-url("art/search.png");
-    in property <image> backpack: @image-url("art/backpack.png");
-    in property <image> mail: @image-url("art/mail.png");
-    in property <image> settings: @image-url("art/settings.png");
-    in property <image> play: @image-url("art/play.png");
-    in property <image> check-off: @image-url("art/check-off.png");
-    in property <image> check-on: @image-url("art/check-on.png");
-    in property <image> arrow-up: @image-url("art/arrow-up.png");
-    in property <image> arrow-down: @image-url("art/arrow-down.png");
-    in property <image> scroll-thumb: @image-url("art/scroll-thumb.png");
-    in property <image> alert: @image-url("art/alert.png");
+    out property <image> search: @image-url("art/search.png");
+    out property <image> backpack: @image-url("art/backpack.png");
+    out property <image> mail: @image-url("art/mail.png");
+    out property <image> settings: @image-url("art/settings.png");
+    out property <image> play: @image-url("art/play.png");
+    out property <image> check-off: @image-url("art/check-off.png");
+    out property <image> check-on: @image-url("art/check-on.png");
+    out property <image> arrow-up: @image-url("art/arrow-up.png");
+    out property <image> arrow-down: @image-url("art/arrow-down.png");
+    out property <image> scroll-thumb: @image-url("art/scroll-thumb.png");
+    out property <image> alert: @image-url("art/alert.png");
 
-    /// Empty until the game's own is read.
-    in property <image> sky;
+    /// Behind the pages. One image pixel per art pixel.
+    out property <image> landscape: @image-url("art/landscape.png");
 }

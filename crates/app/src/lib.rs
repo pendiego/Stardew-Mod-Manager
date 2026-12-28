@@ -1,6 +1,5 @@
 slint::include_modules!();
 
-pub mod art;
 mod catalog;
 #[cfg(windows)]
 mod installer;
