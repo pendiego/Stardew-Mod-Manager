@@ -102,7 +102,7 @@ Run `cargo test --workspace` before a commit. The interface has its rules in [DE
 **README pictures.** When a change shows in the app, update this file and render its pictures again. `<page>` is `explore`, `installed`, `drop` or `installer`, which needs `--size 760x520`:
 
 ```
-cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --scenes --size 1024x700 --scale 1.5
+cargo run --profile dev-fast -p stardew-mod-manager --example snapshot -- <page> docs/<page>.png --scenes --size 1136x700 --scale 1.5
 ```
 
 **Art.** The sprites are the `.aseprite` files in `crates/app/art`. After changing one, write `crates/app/ui/art` again with [Aseprite](https://www.aseprite.org):
