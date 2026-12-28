@@ -18,8 +18,9 @@
   <img src="docs/explore.png" width="820" alt="The Explore page: categories on the left and a list of mods, each with a button to install it">
 </p>
 
-> [!NOTE]
-> There is no release yet. To try the app, [build it](#build).
+<p align="center">
+  <a href="https://github.com/pendiego/Stardew-Mod-Manager/releases/latest"><b>Download the latest release</b></a>
+</p>
 
 ## What it does
 
@@ -50,7 +51,7 @@ The pictures show sample data.
   <img src="docs/installer.png" width="480" alt="The setup window, with a choice to add a shortcut to the desktop and the Install button">
 </p>
 
-Each release has two files:
+[Each release](https://github.com/pendiego/Stardew-Mod-Manager/releases/latest) has two files to download:
 
 - **`Stardew-Mod-Manager-Setup.exe`** installs the app for your user, without asking for administrator permission. To remove it, use **Settings > Apps** in Windows. Your mods and SMAPI stay in the game.
 - **`stardew-mod-manager.exe`** runs from any folder without installing.
@@ -116,7 +117,7 @@ Aseprite --batch --script-param app=crates/app --script crates/app/art/export.lu
 GITHUB_TOKEN=$(gh auth token) cargo run --release -p hub-core --bin indexer -- --out index/index.json
 ```
 
-**Release.** Change `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, commit, then push a `v<version>` tag.
+**Release.** Change `version` in `Cargo.toml`, run `cargo build` so `Cargo.lock` follows, and write the changes in `docs/releases/v<version>.md` under `### Added`, `### Changed` and `### Fixed`. Commit, then push a `v<version>` tag.
 
 ## Credits and licences
 

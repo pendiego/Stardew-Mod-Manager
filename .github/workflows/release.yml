@@ -19,6 +19,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The release notes link to the changes since the tag before this one.
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
       - name: Check the tag against Cargo.toml
@@ -30,6 +33,34 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml."
             exit 1
           fi
+      - name: Write the release notes
+        run: |
+          # Fails here, before the long build, when the version has no notes.
+          cp "docs/releases/$GITHUB_REF_NAME.md" notes.md
+          repo="https://github.com/$GITHUB_REPOSITORY"
+          if previous=$(git describe --tags --match 'v*' --abbrev=0 HEAD^ 2>/dev/null); then
+            changes="[\`$previous...$GITHUB_REF_NAME\`]($repo/compare/$previous...$GITHUB_REF_NAME)"
+          else
+            changes="[\`$GITHUB_REF_NAME\`]($repo/commits/$GITHUB_REF_NAME)"
+          fi
+          cat >> notes.md <<END
+
+          ---
+
+          ### Downloads
+
+          - **Installer (recommended):** \`Stardew-Mod-Manager-Setup.exe\` — per-user install, no admin required, automatic updates.
+          - **Portable:** \`stardew-mod-manager.exe\` — run it from any folder.
+
+          **Full Changelog:** $changes
+
+          <a href="https://slint.dev">
+            <picture>
+              <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-dark.svg">
+              <img alt="Made with Slint" src="https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-light.svg" width="140">
+            </picture>
+          </a>
+          END
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p stardew-mod-manager
       - name: Write latest.json
@@ -45,4 +76,4 @@ jobs:
         run: |
           # The same exe: with "setup" in its name, it opens the installer.
           cp target/release/stardew-mod-manager.exe Stardew-Mod-Manager-Setup.exe
-          gh release create "$GITHUB_REF_NAME" Stardew-Mod-Manager-Setup.exe target/release/stardew-mod-manager.exe latest.json --generate-notes
+          gh release create "$GITHUB_REF_NAME" Stardew-Mod-Manager-Setup.exe target/release/stardew-mod-manager.exe latest.json --title "Stardew Mod Manager $GITHUB_REF_NAME" --notes-file notes.md
